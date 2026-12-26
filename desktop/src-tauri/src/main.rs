@@ -1,0 +1,214 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+use serde_json::Value;
+use std::{process::Command, sync::Mutex, time::Duration};
+use tauri::{
+    image::Image,
+    menu::{Menu, MenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    Emitter, Manager,
+};
+
+#[derive(Default)]
+struct State {
+    scan: Mutex<()>,
+    pet: Mutex<(usize, u64)>,
+}
+fn engine(args: &[&str]) -> Result<Value, String> {
+    let target = std::env::current_exe()
+        .map_err(|e| e.to_string())?
+        .with_file_name("tokgod-engine");
+    #[cfg(windows)]
+    let target = target.with_extension("exe");
+    let mut cmd = Command::new(target);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+    }
+    let output = cmd
+        .args(args)
+        .output()
+        .map_err(|e| format!("统计引擎启动失败：{e}"))?;
+    if !output.status.success() {
+        return Err("统计引擎运行失败，请检查本地配置和数据目录".into());
+    }
+    serde_json::from_slice(&output.stdout).map_err(|_| "无法读取本地统计结果".into())
+}
+#[tauri::command]
+async fn report(period: String, date: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || engine(&["report", &period, &date]))
+        .await
+        .map_err(|e| e.to_string())?
+}
+// Local artwork stays on the user's device. Only these fixed file names are readable.
+#[tauri::command]
+fn source_icons(app: tauri::AppHandle) -> std::collections::HashMap<String, String> {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    let mut icons = std::collections::HashMap::new();
+    let Ok(home) = app.path().home_dir() else {
+        return icons;
+    };
+    let dir = home.join(".tokman").join("icons");
+    for name in ["codex", "claude", "cursor", "grok"] {
+        let path = dir.join(format!("{name}.png"));
+        let Ok(meta) = path.symlink_metadata() else {
+            continue;
+        };
+        if !meta.is_file() || meta.len() > 512 * 1024 {
+            continue;
+        }
+        let Ok(bytes) = std::fs::read(path) else {
+            continue;
+        };
+        if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+            icons.insert(
+                name.to_owned(),
+                format!("data:image/png;base64,{}", STANDARD.encode(bytes)),
+            );
+        }
+    }
+    icons
+}
+#[tauri::command]
+async fn live() -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(|| engine(&["live"]))
+        .await
+        .map_err(|e| e.to_string())?
+}
+fn scan(state: &State, cmd: &str) -> Result<Value, String> {
+    let _guard = state.scan.try_lock().map_err(|_| "正在刷新，请稍候")?;
+    engine(&[cmd])
+}
+#[tauri::command]
+async fn refresh(app: tauri::AppHandle) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || scan(&app.state::<State>(), "scan"))
+        .await
+        .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+fn tray_status(app: tauri::AppHandle, pet: usize, rate: u64, label: String) {
+    if pet > 2 || label.len() > 100 {
+        return;
+    }
+    if let Some(t) = app.tray_by_id("usage") {
+        let _ = t.set_tooltip(Some(format!("蹬糕 · 今日 {label}")));
+        #[cfg(target_os = "macos")]
+        let _ = t.set_title(Some(label));
+    }
+    *app.state::<State>().pet.lock().unwrap() = (pet, rate);
+}
+#[tauri::command]
+fn restart(app: tauri::AppHandle) {
+    app.restart()
+}
+fn show(app: &tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+macro_rules! frames {($name:literal, $($n:literal),*)=>{[$(Image::from_bytes(include_bytes!(concat!("../../public/pets/",$name,"-",$n,".png")))?.to_owned()),*]}}
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .args(["--tray"])
+                .build(),
+        )
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(State::default())
+        .invoke_handler(tauri::generate_handler![
+            report,
+            live,
+            refresh,
+            tray_status,
+            source_icons,
+            restart
+        ])
+        .setup(|app| {
+            let icons = [
+                frames!("munch", 0, 1, 2, 3, 4, 5, 6, 7),
+                frames!("hamster", 0, 1, 2, 3, 4, 5, 6, 7),
+                frames!("vortex", 0, 1, 2, 3, 4, 5, 6, 7),
+            ];
+            let dashboard = MenuItem::with_id(app, "dashboard", "用量仪表盘", true, None::<&str>)?;
+            let settings = MenuItem::with_id(app, "settings", "设置与更新", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "退出蹬糕", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&dashboard, &settings, &quit])?;
+            TrayIconBuilder::with_id("usage")
+                .icon(icons[0][0].clone())
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, e| match e.id.as_ref() {
+                    "quit" => app.exit(0),
+                    id => {
+                        show(app);
+                        let _ = app.emit("navigate", id);
+                    }
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        show(tray.app_handle())
+                    }
+                })
+                .build(app)?;
+            if std::env::args().any(|arg| arg == "--tray") {
+                app.get_webview_window("main").unwrap().hide()?;
+            }
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                let mut i = 0;
+                let mut last = None;
+                loop {
+                    let (pet, rate) = *handle.state::<State>().pet.lock().unwrap();
+                    let frame = if rate == 0 {
+                        7
+                    } else if rate >= 10_000_000 && i >= 60 {
+                        6
+                    } else {
+                        i % 6
+                    };
+                    if last != Some((pet, frame)) {
+                        if let Some(t) = handle.tray_by_id("usage") {
+                            let _ = t.set_icon(Some(icons[pet][frame].clone()));
+                        }
+                        last = Some((pet, frame));
+                    }
+                    i = (i + 1) % 68;
+                    std::thread::sleep(Duration::from_millis(match rate {
+                        0 => 500,
+                        1..=999999 => 300,
+                        1000000..=9999999 => 180,
+                        _ => 110,
+                    }));
+                }
+            });
+            let handle = app.handle().clone();
+            std::thread::spawn(move || loop {
+                let state = handle.state::<State>();
+                let _ = scan(&state, "tick");
+                let _ = handle.emit("scanned", ());
+                let delay = engine(&["live"])
+                    .ok()
+                    .and_then(|v| v["interval"].as_u64())
+                    .unwrap_or(300);
+                std::thread::sleep(Duration::from_secs(delay.clamp(60, 86400)));
+            });
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
+        .run(tauri::generate_context!())
+        .expect("TokGod startup failed")
+}

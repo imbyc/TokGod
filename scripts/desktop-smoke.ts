@@ -1,0 +1,100 @@
+import {
+  readdirSync,
+  readFileSync,
+  mkdtempSync,
+  mkdirSync,
+  writeFileSync,
+  rmSync,
+} from "node:fs";
+import { join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import assert from "node:assert/strict";
+const root = mkdtempSync(join(tmpdir(), "tokgod-desktop-"));
+const exe = resolve(
+  "desktop/src-tauri/target/release/tokgod-engine" +
+    (process.platform === "win32" ? ".exe" : ""),
+);
+function run(...args: string[]) {
+  const r = Bun.spawnSync([exe, ...args], {
+    env: {
+      ...process.env,
+      TOKMAN_HOME_OVERRIDE: root,
+      TOKMAN_DIR: join(root, ".tokman"),
+      CODEX_HOME: join(root, ".codex"),
+    },
+  });
+  assert.equal(r.exitCode, 0, r.stderr.toString());
+  return JSON.parse(r.stdout.toString());
+}
+try {
+  // CI has no personal icon directory. Check the actual renderer payload.
+  const assets = resolve("desktop/dist/assets");
+  const files = readdirSync(assets);
+  for (const id of ["codex", "claude", "cursor"]) {
+    const file = files.find(
+      (name) => name.startsWith(id + "-") && name.endsWith(".png"),
+    );
+    assert.ok(file, `Missing bundled ${id} icon`);
+    assert.deepEqual(
+      readFileSync(join(assets, file)),
+      readFileSync(join("web/icons", id + ".png")),
+    );
+  }
+  const sessions = join(root, ".codex", "sessions");
+  mkdirSync(sessions, { recursive: true });
+  mkdirSync(join(root, ".tokman"));
+  writeFileSync(
+    join(root, ".tokman", "config.json"),
+    JSON.stringify({ cursor: { enabled: false } }),
+  );
+  const row = {
+    timestamp: "2025-12-23T01:05:00Z",
+    type: "token_usage_record",
+    payload: {
+      response_id: "local-test",
+      model: "gpt-5",
+      usage: {
+        input_tokens: 140,
+        cached_input_tokens: 20,
+        output_tokens: 10,
+        total_tokens: 150,
+      },
+    },
+  };
+  writeFileSync(
+    join(sessions, "rollout-2025-12-23.jsonl"),
+    JSON.stringify(row) + "\n",
+  );
+  const base =
+    process.platform === "win32"
+      ? join(root, "AppData", "Roaming")
+      : join(root, "Library", "Application Support");
+  const ledger = join(
+    base,
+    "Claude",
+    "local-agent-mode-sessions",
+    "demo",
+    "usage-ledger",
+  );
+  mkdirSync(ledger, { recursive: true });
+  writeFileSync(
+    join(ledger, "2025-12-23.ndjson"),
+    JSON.stringify({
+      v: 1,
+      surface: "cowork",
+      origin: "turn",
+      sessionId: "example",
+      ts: Date.parse(row.timestamp),
+      models: { "claude-opus-4": { inputTokens: 15, outputTokens: 5 } },
+    }) + "\n",
+  );
+  for (const cmd of ["tick", "scan"]) assert.deepEqual(run(cmd).errors, {});
+  for (const period of ["day", "week", "month", "year", "all"])
+    assert.equal(run("report", period, "2025-12-23").totals.total, 170);
+  assert.equal(run("live").external, false);
+  console.log(
+    "Packaged engine: scan, deduplication, five periods and live passed",
+  );
+} finally {
+  rmSync(root, { recursive: true, force: true });
+}

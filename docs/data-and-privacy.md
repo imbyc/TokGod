@@ -1,0 +1,37 @@
+# 数据来源与统计口径
+
+| 来源 | 读取位置 | 去重依据 |
+|---|---|---|
+| Codex | `<CODEX_HOME>/sessions`、`archived_sessions`（含 `.jsonl.zst`） | `token_usage_record.response_id`；旧版日志用 时间戳+累计总数 |
+| Claude Code | `~/.claude/projects/**.jsonl` | `message.id` |
+| Claude Cowork | `~/Library/Application Support/Claude*/local-agent-mode-sessions/**/usage-ledger/*.ndjson` | 与旧 TokenTracker adapter 相同的记录 ID |
+| Cursor | 服务器用量明细 `DashboardService/GetFilteredUsageEvents`（用本机 Cursor 登录凭据） | `usageEventId` |
+
+Cursor 统计需要用户自行在 `~/.tokman/config.json` 中设置 `"cursor": { "enabled": true }`，并在 Cursor 客户端登录。会使用该客户端现有身份访问 Cursor 的用量接口，不会把登录凭据提交到本项目仓库。Cursor 用量数字来自服务器；本机只提供会话 ID 清单（`acp-sessions/`、`chats/`、`projects/*/agent-transcripts/`、`state.vscdb` 的 `composerHeaders`），只统计会话 ID 在清单里的记录。共享账号上别人的用量和 `grok-bot-*` 不计入，仪表盘会单独显示被排除的量。
+
+## 口径
+
+- 每条记录的 token 字段互不重叠：`合计 = 输入(不含缓存) + 缓存读 + 缓存写 + 输出`。推理 token 是输出的一部分，只做展示。
+- 所有写入都按记录 ID 幂等，扫描可以随时重跑；文件读取进度只是加速用，清掉也只是重新扫一遍。
+- 日期按 Asia/Shanghai。
+- 费用：Cursor 用服务器返回的实际扣费；其余按 `data/pricing.json` 估算，可用 `~/.tokman/pricing.json` 覆盖。同系列未公布价格的小版本（如 `gpt-6.3-astra`）按同系列价格（`gpt-6-astra`）估算。
+
+## 旧 TokenTracker 数据
+
+`tokgod import-legacy` 导入 `~/.tokentracker/tracker/queue.jsonl`（按半小时累计快照，取每个桶最后一条）。汇总时每个来源、每半小时只用一边：
+
+- Codex / Claude：新旧两边取 token 更多的一边（本地日志被删后，新扫描只会偏少）。
+- Cursor：服务器明细覆盖到的时段一律用服务器明细，之前才用旧数据。
+
+
+## 动态标题
+
+默认按北京时间的今日用量从 9 档、46 条文案中随机选取，每 15 分钟轮换，同档抽完再洗牌。切换报表周期不影响标题。点击左上角「蹬糕」 或在「设置与更新」点「换一句」。也可以选择固定「烧 Token，不烧心。」或关闭。
+
+9 个彩蛋按本机统计触发：跨日后 15 分钟内、凌晨 1 点或 3 点使用、周末使用、三种来源在 5 分钟内都有用量、最近 5 分钟达到 100 万且至少为前 5 分钟的 3 倍、两小时未使用、超过昨日、刷新历史单日纪录。历史比较使用去重后的整日 Token 总数，缺少基线时不触发。文案在 `desktop/src/slogans.zh-CN.json`，不读取聊天内容。
+
+### 来源图标
+
+macOS、Windows 桌面版和网页仪表盘共用 `web/icons/` 里的 Codex、Claude、Cursor 图标，首次启动即可离线显示。图标不属于本项目的 MIT 授权范围，见 [第三方说明](../THIRD_PARTY_NOTICES.md)。
+
+可选：在用户主目录的 `.tokman/icons/` 放入 `codex.png`、`claude.png`、`cursor.png` 或 `grok.png`（每张最多 512 KiB），重启桌面应用即可覆盖默认图标。个人覆盖文件不会参与打包或同步。缺少或无法加载时优先使用内置品牌图标，再回退到通用图形。

@@ -1,0 +1,11 @@
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+const root=JSON.parse(readFileSync('package.json','utf8')).version;
+const desktop=JSON.parse(readFileSync('desktop/package.json','utf8')).version;
+const tauri=JSON.parse(readFileSync('desktop/src-tauri/tauri.conf.json','utf8')).version;
+const cargo=readFileSync('desktop/src-tauri/Cargo.toml','utf8').match(/^version = "([^"]+)"/m)?.[1];
+const lock=readFileSync('desktop/src-tauri/Cargo.lock','utf8').match(/name = "tokgod-desktop"\nversion = "([^"]+)"/)?.[1];
+assert.match(root,/^0\.3\.\d+$/,'Current releases use the 0.3.x series');
+for(const [name,version] of Object.entries({desktop,tauri,cargo,lock}))assert.equal(version,root,`${name} version differs`);
+if(process.argv[2])assert.equal(process.argv[2],`v${root}`,'Version tag differs from the source');
+console.log(`Versions agree: ${root}`);

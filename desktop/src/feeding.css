@@ -1,0 +1,185 @@
+.feed,
+.feed:hover:not(:disabled) {
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  isolation: isolate;
+  overflow: visible;
+}
+.feed.miniPet {
+  display: block;
+  position: relative;
+  width: 36px;
+  height: 36px;
+  margin-right: 1px;
+}
+.feed.mascot {
+  position: absolute;
+  right: 4%;
+  top: 50%;
+  width: 33%;
+  height: 76px;
+  transform: translateY(-50%) rotate(-8deg);
+  display: flex;
+  align-items: center;
+}
+.feed .petBody {
+  display: grid;
+  position: relative;
+  width: 100%;
+  transform-origin: 45% 88%;
+}
+.feed.mascot .petBody {
+  width: 58%;
+}
+.petBody img {
+  grid-area: 1/1;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+.feed .snacks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.snacks em {
+  position: absolute;
+  left: calc(58% + var(--n) * 15%);
+  top: calc(46% - var(--n) * 8%);
+  font: bold 10px monospace;
+  line-height: 13px;
+  width: 13px;
+  height: 13px;
+  background: #ffd65e;
+  color: #332c23;
+  box-shadow: 2px 2px #101526;
+  border-radius: 2px;
+  transform: rotate(calc(var(--n) * 13deg));
+  opacity: calc(1 - var(--n) * 0.18);
+}
+.feed .burp {
+  position: absolute;
+  z-index: 1;
+  top: -20px;
+  left: 34%;
+  white-space: nowrap;
+  pointer-events: none;
+  background: #fff6d5;
+  color: #241d31;
+  font:
+    bold 12px/21px -apple-system,
+    "Segoe UI",
+    sans-serif;
+  padding: 0 7px;
+  border-radius: 7px 7px 7px 0;
+  box-shadow: 2px 2px #10152655;
+  transform: rotate(8deg);
+}
+.miniPet .burp {
+  top: -8px;
+  left: 78%;
+  padding: 0 3px;
+  font-size: 11px;
+  line-height: 15px;
+  color: #de395b;
+  transform: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .feed[data-phase="idle"]:hover .petBody {
+    animation: beg 0.45s ease-in-out infinite alternate;
+  }
+  .feed[data-phase="idle"]:hover .snacks em {
+    animation: tease 0.52s ease-in-out calc(var(--n) * -140ms) infinite
+      alternate;
+  }
+  .feed[data-phase="eating"] .petBody {
+    animation: gulp var(--bite) infinite;
+  }
+  .feed.pet-1[data-phase="eating"] .petBody {
+    animation-name: stuff;
+  }
+  .feed.pet-2[data-phase="eating"] .petBody {
+    animation-name: slurp;
+  }
+  .feed[data-phase="eating"] .snacks em {
+    left: calc(58% + var(--n) * 15% - (28% + var(--n) * 15%) * var(--travel));
+    top: calc(46% - var(--n) * 8% + (12% + var(--n) * 8%) * var(--travel));
+    transform: rotate(calc(var(--travel) * -155deg))
+      scale(calc(1 - var(--travel) * 0.55));
+    transition:
+      left 55ms linear,
+      top 55ms linear,
+      transform 55ms linear;
+  }
+  .feed[data-phase="full"] .petBody {
+    animation: belly 0.48s ease-out;
+  }
+  .feed .burp {
+    animation: pop 0.22s ease-out;
+  }
+  @keyframes beg {
+    to {
+      transform: translateY(-9%) rotate(8deg) scale(1.06);
+    }
+  }
+  @keyframes tease {
+    to {
+      translate: -3px -4px;
+      rotate: 12deg;
+    }
+  }
+  @keyframes gulp {
+    0%,
+    100% {
+      transform: none;
+    }
+    25% {
+      transform: translateX(9%) scale(0.94, 1.13);
+    }
+    54% {
+      transform: translateX(6%) scale(1.2, 0.76);
+    }
+    76% {
+      transform: translateY(-8%) rotate(-6deg);
+    }
+  }
+  @keyframes stuff {
+    50% {
+      transform: translateY(-6%) scale(1.22, 0.94);
+    }
+    75% {
+      transform: rotate(6deg);
+    }
+  }
+  @keyframes slurp {
+    35% {
+      transform: rotate(15deg) scale(1.12);
+    }
+    70% {
+      transform: rotate(-13deg) scale(0.86);
+    }
+  }
+  @keyframes belly {
+    0% {
+      transform: scale(0.8, 1.1);
+    }
+    40% {
+      transform: scale(1.18, 0.86) rotate(-7deg);
+    }
+    75% {
+      transform: translateY(-9%) rotate(4deg);
+    }
+  }
+  @keyframes pop {
+    from {
+      translate: 0 7px;
+      scale: 0.6;
+    }
+    70% {
+      scale: 1.1;
+    }
+  }
+}

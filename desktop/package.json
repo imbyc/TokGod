@@ -1,0 +1,26 @@
+{
+  "name": "tokgod-desktop",
+  "private": true,
+  "version": "0.3.2",
+  "type": "module",
+  "scripts": {
+    "tauri": "tauri",
+    "build": "tsc --noEmit && vite build",
+    "dev": "vite --port 1420 --strictPort",
+    "engine": "bun scripts/engine.ts"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.10.1",
+    "@tauri-apps/plugin-updater": "^2",
+    "@tauri-apps/plugin-autostart": "^2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.4",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "typescript": "^5.7.2",
+    "vite": "^7.3.0"
+  }
+}

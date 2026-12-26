@@ -1,0 +1,81 @@
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join, win32, posix } from "node:path";
+
+export const HOME = process.env.TOKMAN_HOME_OVERRIDE ?? homedir();
+export const DATA_DIR = process.env.TOKMAN_DIR ?? join(HOME, ".tokman");
+export const DB_PATH = join(DATA_DIR, "tokman.db");
+export const CONFIG_PATH = join(DATA_DIR, "config.json");
+export const LOG_PATH = join(DATA_DIR, "tokman.log");
+export const TIME_ZONE = "Asia/Shanghai";
+
+export interface Config {
+  /** Codex homes; each contributes `<root>/sessions/**.jsonl`. */
+  codexRoots: string[];
+  /** Directories scanned recursively for Claude Code transcripts. */
+  claudeRoots: string[];
+  /** Claude Desktop app-support dirs containing `local-agent-mode-sessions`. */
+  coworkRoots: string[];
+  cursor: {
+    enabled: boolean;
+    stateDb: string;
+    home: string;
+    /** First day to backfill from the Cursor API. */
+    backfillFrom: string;
+    /** Count every (non grok-bot) Cursor event before this day as yours. "" disables. */
+    allMineBefore: string;
+  };
+  server: { host: string; port: number };
+  scanIntervalSec: number;
+  github: {
+    enabled: boolean;
+    repo: string;
+    branch: string;
+    intervalSec: number;
+  };
+}
+
+export function supportPath(platform: string, home: string, roaming?: string): string {
+  return platform === "win32" ? roaming || win32.join(home, "AppData", "Roaming") : posix.join(home, "Library", "Application Support");
+}
+
+export function defaultConfig(): Config {
+  const appSupport = supportPath(process.platform, HOME, process.env.TOKMAN_HOME_OVERRIDE ? undefined : process.env.APPDATA);
+  return {
+    codexRoots: [process.env.CODEX_HOME ?? join(HOME, ".codex")],
+    claudeRoots: [
+      join(HOME, ".claude", "projects"),
+      // Journal written by the old TokenTracker cowork adapter. Same record ids
+      // as the cowork collector, so keeping both never double counts.
+      join(HOME, ".tokentracker", "cowork-adapter", "claude", "projects"),
+    ],
+    coworkRoots: [join(appSupport, "Claude"), join(appSupport, "Claude-3p")],
+    cursor: {
+      enabled: false,
+      stateDb: join(appSupport, "Cursor", "User", "globalStorage", "state.vscdb"),
+      home: join(HOME, ".cursor"),
+      backfillFrom: "2025-06-01",
+      allMineBefore: "",
+    },
+    server: { host: "127.0.0.1", port: 7690 },
+    scanIntervalSec: 300,
+    github: { enabled: false, repo: "", branch: "main", intervalSec: 900 },
+  };
+}
+
+export function loadConfig(): Config {
+  const base = defaultConfig();
+  if (!existsSync(CONFIG_PATH)) return base;
+  const user = JSON.parse(readFileSync(CONFIG_PATH, "utf8"));
+  return {
+    ...base,
+    ...user,
+    cursor: { ...base.cursor, ...user.cursor },
+    server: { ...base.server, ...user.server },
+    github: { ...base.github, ...user.github },
+  };
+}
+
+export function ensureDataDir() {
+  mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
+}

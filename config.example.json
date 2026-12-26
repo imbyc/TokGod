@@ -1,0 +1,12 @@
+{
+  "cursor": {
+    "enabled": false,
+    "allMineBefore": ""
+  },
+  "github": {
+    "enabled": false,
+    "repo": "",
+    "branch": "main",
+    "intervalSec": 900
+  }
+}

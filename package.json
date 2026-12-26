@@ -1,0 +1,16 @@
+{
+  "name": "tokgod",
+  "version": "0.3.2",
+  "private": true,
+  "description": "Local AI coding token usage tracker for Codex, Claude and Cursor",
+  "type": "module",
+  "bin": { "tokgod": "src/cli.ts" },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5.6.0"
+  }
+}
