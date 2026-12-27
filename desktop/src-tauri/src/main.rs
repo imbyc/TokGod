@@ -25,10 +25,48 @@ fn engine(args: &[&str]) -> Result<Value, String> {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x08000000);
     }
+    if let Ok(path) = std::env::var("PATH") {
+        let extra = if cfg!(windows) {
+            path
+        } else {
+            format!("/opt/homebrew/bin:/usr/local/bin:{path}")
+        };
+        cmd.env("PATH", extra);
+    }
     let output = cmd
         .args(args)
         .output()
         .map_err(|e| format!("统计引擎启动失败：{e}"))?;
+    engine_output(output)
+}
+fn engine_with_env(args: &[&str], key: &str, value: &str) -> Result<Value, String> {
+    let target = std::env::current_exe()
+        .map_err(|e| e.to_string())?
+        .with_file_name("tokgod-engine");
+    #[cfg(windows)]
+    let target = target.with_extension("exe");
+    let mut cmd = Command::new(target);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+    }
+    if let Ok(path) = std::env::var("PATH") {
+        let extra = if cfg!(windows) {
+            path
+        } else {
+            format!("/opt/homebrew/bin:/usr/local/bin:{path}")
+        };
+        cmd.env("PATH", extra);
+    }
+    cmd.env(key, value);
+    let output = cmd
+        .args(args)
+        .output()
+        .map_err(|e| format!("统计引擎启动失败：{e}"))?;
+    engine_output(output)
+}
+fn engine_output(output: std::process::Output) -> Result<Value, String> {
     if !output.status.success() {
         return Err("统计引擎运行失败，请检查本地配置和数据目录".into());
     }
@@ -101,6 +139,56 @@ fn tray_status(app: tauri::AppHandle, pet: usize, rate: u64, label: String) {
 fn restart(app: tauri::AppHandle) {
     app.restart()
 }
+#[tauri::command]
+async fn settings() -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(|| engine(&["settings"]))
+        .await
+        .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn github_repos() -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(|| engine(&["github-repos"]))
+        .await
+        .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn settings_save(payload: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || engine(&["settings-save", &payload]))
+        .await
+        .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn github_auth_save(payload: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        engine_with_env(&["github-auth-save"], "TOKMAN_GITHUB_TOKEN_INPUT", &payload)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn github_auth_clear() -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(|| engine(&["github-auth-clear"]))
+        .await
+        .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+fn open_github() -> Result<(), String> {
+    const URL: &str =
+        "https://github.com/settings/tokens/new?scopes=repo&description=TokGod";
+    #[cfg(target_os = "macos")]
+    let status = Command::new("open").arg(URL).status();
+    #[cfg(target_os = "windows")]
+    let status = Command::new("cmd").args(["/C", "start", "", URL]).status();
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let status = Err(std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        "unsupported",
+    ));
+    match status {
+        Ok(code) if code.success() => Ok(()),
+        _ => Err("没能打开浏览器".into()),
+    }
+}
 fn show(app: &tauri::AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
@@ -125,7 +213,13 @@ fn main() {
             refresh,
             tray_status,
             source_icons,
-            restart
+            restart,
+            settings,
+            github_repos,
+            settings_save,
+            github_auth_save,
+            github_auth_clear,
+            open_github
         ])
         .setup(|app| {
             let icons = [
@@ -134,7 +228,7 @@ fn main() {
                 frames!("vortex", 0, 1, 2, 3, 4, 5, 6, 7),
             ];
             let dashboard = MenuItem::with_id(app, "dashboard", "用量仪表盘", true, None::<&str>)?;
-            let settings = MenuItem::with_id(app, "settings", "设置与更新", true, None::<&str>)?;
+            let settings = MenuItem::with_id(app, "settings", "设置", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "退出蹬糕", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&dashboard, &settings, &quit])?;
             TrayIconBuilder::with_id("usage")

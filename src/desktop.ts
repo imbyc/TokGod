@@ -1,13 +1,19 @@
 // Local IPC entry point. No HTTP listener, renderer-provided file paths or shell commands.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { HOME, loadConfig } from "./config";
+import { HOME, loadConfig, saveGithubConfig } from "./config";
 import { getMeta, openDb, setMeta } from "./db";
 import { live, report, type Period } from "./report";
 import { dayContext } from "./day-context";
 import { signals } from "./slogan-signals";
 import { scan } from "./scan";
-import { publish } from "./publish";
+import {
+  clearGithubToken,
+  githubAuthStatus,
+  listWritableRepos,
+  publish,
+  saveGithubToken,
+} from "./publish";
 const [cmd, range, date] = process.argv.slice(2);
 const cfg = loadConfig();
 const db = openDb();
@@ -79,6 +85,80 @@ async function run() {
       }
     }
     return result;
+  }
+  if (cmd === "settings") {
+    return {
+      github: cfg.github,
+      published: JSON.parse(getMeta(db, "publish.last") ?? "null"),
+      auth: await githubAuthStatus(),
+    };
+  }
+  if (cmd === "github-repos") {
+    try {
+      return { repos: await listWritableRepos(), auth: await githubAuthStatus() };
+    } catch (e) {
+      return {
+        repos: [],
+        error: e instanceof Error ? e.message : "无法读取 GitHub 仓库列表",
+        auth: await githubAuthStatus(),
+      };
+    }
+  }
+  if (cmd === "github-auth-save") {
+    try {
+      saveGithubToken(process.env.TOKMAN_GITHUB_TOKEN_INPUT || "");
+      const auth = await githubAuthStatus();
+      if (!auth.connected) {
+        clearGithubToken();
+        return {
+          error: auth.error || "密钥无效或已过期，请重新创建后再贴一次",
+          auth: await githubAuthStatus(),
+          repos: [],
+        };
+      }
+      return { auth, repos: await listWritableRepos() };
+    } catch (e) {
+      return {
+        error: e instanceof Error ? e.message : "连接失败，请稍后重试",
+        auth: await githubAuthStatus(),
+        repos: [],
+      };
+    }
+  }
+  if (cmd === "github-auth-clear") {
+    clearGithubToken();
+    return { auth: await githubAuthStatus() };
+  }
+  if (cmd === "settings-save") {
+    try {
+      const next = JSON.parse(range || "{}");
+      const github = saveGithubConfig({
+        enabled: !!next.enabled,
+        repo: String(next.repo ?? ""),
+        branch: next.branch ? String(next.branch) : undefined,
+      });
+      let published = JSON.parse(getMeta(db, "publish.last") ?? "null");
+      if (github.enabled && github.repo) {
+        try {
+          const result = await publish(db, loadConfig());
+          published = { at: Date.now(), result };
+          setMeta(db, "publish.last", JSON.stringify(published));
+        } catch {
+          published = {
+            at: Date.now(),
+            result: "同步失败，请检查 GitHub 配置",
+          };
+          setMeta(db, "publish.last", JSON.stringify(published));
+        }
+      }
+      return { github, published };
+    } catch (e) {
+      return {
+        error: e instanceof Error ? e.message : "保存设置失败",
+        github: loadConfig().github,
+        published: JSON.parse(getMeta(db, "publish.last") ?? "null"),
+      };
+    }
   }
   throw Error("未知操作");
 }

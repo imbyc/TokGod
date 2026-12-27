@@ -1,8 +1,19 @@
 import type { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
-import type { Config } from "./config.ts";
+import {
+  ensureDataDir,
+  GITHUB_TOKEN_PATH,
+  type Config,
+} from "./config.ts";
 import { getMeta, setMeta } from "./db.ts";
 import { estimateCost } from "./pricing.ts";
 import { localDate } from "./report.ts";
@@ -136,12 +147,115 @@ export function buildFiles(snap: ReturnType<typeof buildSnapshot>) {
   return files;
 }
 
-function ghToken(): string {
+function ghBin() {
+  const home = process.env.HOME || "";
+  for (const bin of [
+    "gh",
+    "/opt/homebrew/bin/gh",
+    "/usr/local/bin/gh",
+    home ? `${home}/.local/bin/gh` : "",
+  ]) {
+    if (!bin) continue;
+    const r = Bun.spawnSync([bin, "auth", "token"], {
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const token = r.stdout.toString().trim();
+    if (token) return token;
+  }
+  return "";
+}
+
+function savedGithubToken() {
+  if (!existsSync(GITHUB_TOKEN_PATH)) return "";
+  return readFileSync(GITHUB_TOKEN_PATH, "utf8").trim();
+}
+
+export function ghToken(): string {
   if (process.env.GITHUB_TOKEN) return process.env.GITHUB_TOKEN;
-  const r = Bun.spawnSync(["gh", "auth", "token"], { stdout: "pipe", stderr: "pipe" });
-  const t = r.stdout.toString().trim();
-  if (!t) throw new Error("没有 GitHub 凭据：请先 gh auth login，或设置 GITHUB_TOKEN");
+  const saved = savedGithubToken();
+  if (saved) return saved;
+  const t = ghBin();
+  if (!t)
+    throw new Error(
+      "还没有连接 GitHub。请打开设置，按第 1 步连接你的账号。",
+    );
   return t;
+}
+
+export function saveGithubToken(token: string) {
+  const value = token.trim();
+  if (!value) throw new Error("请粘贴 GitHub 生成的密钥");
+  ensureDataDir();
+  writeFileSync(GITHUB_TOKEN_PATH, value + "\n", { mode: 0o600 });
+  chmodSync(GITHUB_TOKEN_PATH, 0o600);
+}
+
+export function clearGithubToken() {
+  if (existsSync(GITHUB_TOKEN_PATH)) unlinkSync(GITHUB_TOKEN_PATH);
+}
+
+export async function githubAuthStatus() {
+  let source: "env" | "saved" | "gh" | null = null;
+  let token = "";
+  if (process.env.GITHUB_TOKEN) {
+    source = "env";
+    token = process.env.GITHUB_TOKEN;
+  } else if (savedGithubToken()) {
+    source = "saved";
+    token = savedGithubToken();
+  } else {
+    const local = ghBin();
+    if (local) {
+      source = "gh";
+      token = local;
+    }
+  }
+  if (!token) return { connected: false, source: null, login: "" };
+  try {
+    const user = await gh(token, "GET", "/user");
+    return { connected: true, source, login: user?.login || "" };
+  } catch {
+    return {
+      connected: false,
+      source,
+      login: "",
+      error: "密钥无效或已过期，请重新创建后再贴一次",
+    };
+  }
+}
+
+export async function listWritableRepos() {
+  const token = ghToken();
+  const repos: { fullName: string; private: boolean; defaultBranch: string }[] =
+    [];
+  for (let page = 1; page <= 5; page++) {
+    const batch = (await gh(
+      token,
+      "GET",
+      `/user/repos?per_page=100&page=${page}&affiliation=owner,collaborator,organization_member&sort=full_name`,
+    )) as any[] | null;
+    if (!batch?.length) break;
+    for (const repo of batch) {
+      if (
+        repo?.permissions?.push ||
+        repo?.permissions?.maintain ||
+        repo?.permissions?.admin
+      ) {
+        repos.push({
+          fullName: repo.full_name,
+          private: !!repo.private,
+          defaultBranch: repo.default_branch || "main",
+        });
+      }
+    }
+    if (batch.length < 100) break;
+  }
+  return repos.sort(
+    (a, b) =>
+      Number(b.private) - Number(a.private) ||
+      a.fullName.localeCompare(b.fullName),
+  );
 }
 
 async function gh(token: string, method: string, path: string, body?: unknown) {

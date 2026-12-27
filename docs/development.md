@@ -39,7 +39,7 @@ bun src/cli.ts install            # launchd 常驻：每 5 分钟扫描 + 仪表
 { "github": { "enabled": true, "repo": "YOUR_USERNAME/YOUR_REPOSITORY", "branch": "main" } }
 ```
 
-GitHub 同步使用 `gh auth token`（或 `GITHUB_TOKEN`），更新 README 中 `<!-- tokman:start -->` 区块、`assets/tokman/*.svg`、`data/tokman/summary.json` 和 `data/tokman/daily/YYYY-MM.json`；首次运行会原地替换旧的 TokenTracker 区块并删除 `assets/tokentracker/`、`data/tokentracker/`。`tokgod publish --dry-run DIR` 只在本地生成文件。
+GitHub 同步使用用户自己的凭据，按这个顺序读取：环境变量 `GITHUB_TOKEN`、本机保存的 `~/.tokman/github-token`、本机 `gh auth token`。桌面设置页按「连接 GitHub → 选择仓库 → 打开同步」引导；开源安装包不包含任何 Token。同步会更新 README 中 `<!-- tokman:start -->` 区块、`assets/tokman/*.svg`、`data/tokman/summary.json` 和 `data/tokman/daily/YYYY-MM.json`；首次运行会原地替换旧的 TokenTracker 区块并删除 `assets/tokentracker/`、`data/tokentracker/`。`tokgod publish --dry-run DIR` 只在本地生成文件。
 
 ## 开发
 

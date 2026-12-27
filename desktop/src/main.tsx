@@ -385,7 +385,7 @@ function App() {
           用量概览
         </button>
         <button aria-pressed={settings} onClick={() => show(true)}>
-          设置与更新
+          设置
         </button>
         <div className="space" />
         {live && (

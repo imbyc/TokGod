@@ -483,14 +483,126 @@ tr:last-child td {
 .settings label {
   min-height: 46px;
 }
-.settings input {
+.settings input[type="checkbox"] {
   accent-color: var(--accent);
   width: 17px;
   height: 17px;
 }
+.settings .githubLead {
+  color: var(--soft);
+  margin: 0 0 6px;
+  line-height: 1.55;
+}
+.settings .githubStep {
+  padding: 14px 0 4px;
+  border-top: 1px solid var(--line);
+}
+.settings .githubStep:first-of-type {
+  border-top: 0;
+}
+.settings .githubStep.dim {
+  opacity: 0.62;
+}
+.settings .stepHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.settings .stepNo {
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  align-items: center;
+  justify-content: center;
+  background: var(--shade);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 700;
+}
+.settings .stepTitle {
+  font-weight: 650;
+}
+.settings .githubOk {
+  margin: 4px 0 0;
+  color: #1f9d6a;
+  font-weight: 650;
+}
+@media (prefers-color-scheme: dark) {
+  .settings .githubOk {
+    color: #36c390;
+  }
+}
+.settings .githubHint,
+.settings .githubHow {
+  color: var(--soft);
+  margin: 6px 0 0;
+  line-height: 1.55;
+}
+.settings .githubHow {
+  font-size: 12px;
+}
+.settings .githubHow p {
+  margin: 4px 0 0;
+  color: var(--soft);
+}
+.settings .githubHow b {
+  color: var(--ink);
+  font-weight: 650;
+}
+.settings .githubActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.settings .githubActions button,
+.settings button.primary {
+  border: 1px solid var(--line);
+  padding: 6px 12px;
+}
+.settings button.primary {
+  background: var(--accent);
+  color: #fff;
+  border-color: transparent;
+}
+@media (prefers-color-scheme: dark) {
+  .settings button.primary {
+    color: #12151e;
+  }
+}
+.settings .connectBox {
+  margin-top: 4px;
+}
+.settings input.tokenInput,
+.settings input.repoInput {
+  width: 100%;
+  height: 34px;
+  margin-top: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--shade);
+  color: var(--ink);
+}
+.settings input.repoInput {
+  flex: 1;
+  min-width: 180px;
+  margin-top: 0;
+}
 .settings small {
   display: block;
   margin-top: 4px;
+}
+.settings select {
+  margin-left: auto;
+  max-width: min(320px, 62%);
+  background: var(--shade);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 6px 10px;
 }
 .choices {
   gap: 14px;
@@ -596,7 +708,7 @@ header small.recent {
   min-height: 36px;
   padding-top: 10px;
 }
-.settings input {
+.settings input[type="checkbox"] {
   appearance: none;
   width: 38px;
   height: 22px;
@@ -606,11 +718,11 @@ header small.recent {
   position: relative;
   transition: background 0.15s;
 }
-.settings input:checked {
+.settings input[type="checkbox"]:checked {
   background: #2bae86;
   opacity: 1;
 }
-.settings input:after {
+.settings input[type="checkbox"]:after {
   content: "";
   width: 16px;
   height: 16px;
@@ -621,7 +733,7 @@ header small.recent {
   left: 3px;
   transition: transform 0.15s;
 }
-.settings input:checked:after {
+.settings input[type="checkbox"]:checked:after {
   transform: translateX(16px);
 }
 .about-brand {
