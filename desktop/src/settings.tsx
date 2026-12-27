@@ -35,6 +35,12 @@ function friendlyStatus(text: string) {
   return text;
 }
 const REPO_NAME = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+function updateCheckMessage(err: unknown) {
+  const text = err instanceof Error ? err.message : String(err ?? "");
+  if (/404|not found|latest\.json|release json|valid release/i.test(text))
+    return "当前没有自动更新。需要新版本时，可从下载页安装。";
+  return "暂时没有检查到更新。需要新版本时，可从下载页安装。";
+}
 export function Settings({
   slogan,
   visible,
@@ -208,11 +214,11 @@ export function Settings({
         await update.current.install();
         await invoke("restart");
       }
-    } catch {
+    } catch (err) {
       setStatus(
         action === "check" && !update.current
-          ? "未能读取公开更新清单，请稍后再试。"
-          : "更新未完成，请重新检查或重试。",
+          ? updateCheckMessage(err)
+          : "这次更新没有完成，可以再试一次。",
       );
     } finally {
       lock.current = false;
