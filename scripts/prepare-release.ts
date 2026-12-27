@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { prepareDownloads } from './downloads';
 interface Metadata { platform:string;version:string;installer:string;archive:string;signature:string|null }
-export function prepareRelease(directory:string,tag:string,version:string,repository='imbyc/TokGod') {
+export function prepareRelease(directory:string,tag:string,version:string,repository='imbyc/TokGod',requireSigned=false) {
   assert.equal(tag,`v${version}`,'Tag must match the source version');
   assert.match(version,/^0\.3\.\d+$/);
   assert.equal(repository,'imbyc/TokGod','Release target must be the personal repository');
@@ -25,8 +25,9 @@ export function prepareRelease(directory:string,tag:string,version:string,reposi
       names.add(meta.archive+'.sig');
     }
   }
-  for(const name of prepareDownloads(directory,version))names.add(name);
   const signed=metadata.every(m=>Boolean(m.signature));
+  assert.ok(!requireSigned || signed,'Publishing requires signed updater archives for both platforms; sign the build artifacts before releasing');
+  for(const name of prepareDownloads(directory,version))names.add(name);
   if(signed){
     const platforms=Object.fromEntries(metadata.map(m=>[m.platform,{signature:m.signature,url:`https://github.com/${repository}/releases/download/${tag}/${m.archive}`}]))
     writeFileSync(join(directory,'latest.json'),JSON.stringify({version,pub_date:new Date().toISOString(),notes:`TokGod ${version}`,platforms},null,2)+'\n');
@@ -40,7 +41,7 @@ export function prepareRelease(directory:string,tag:string,version:string,reposi
 if(import.meta.main){
   const dir=resolve(process.argv[2]??'artifacts'),tag=process.argv[3];
   const version=JSON.parse(readFileSync('package.json','utf8')).version as string;
-  const result=prepareRelease(dir,tag,version);
+  const result=prepareRelease(dir,tag,version,'imbyc/TokGod',true);
   const changelog=readFileSync('CHANGELOG.md','utf8');
   const section=changelog.split(`## ${version}\n`)[1]?.split('\n## ')[0]?.trim();assert.ok(section,'Release notes are missing');
   const status=result.signed?'安装包与自动更新包已生成更新签名。':'此版本未配置更新签名密钥，只提供手动安装包，不提供自动更新清单。';

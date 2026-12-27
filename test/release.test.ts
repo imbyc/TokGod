@@ -20,6 +20,34 @@ function fixture(signed:boolean,version='0.3.1'){
 test('unsigned release has manual installers and checksums, no misleading updater feed',()=>{
  const dir=fixture(false);try{const result=prepareRelease(dir,'v0.3.1','0.3.1');expect(result.signed).toBe(false);expect(existsSync(join(dir,'latest.json'))).toBe(false);expect(result.assets).toContain('TokGod-macOS-arm64.zip');expect(result.assets).toContain('TokGod-Windows-x64-setup.exe');expect(readFileSync(join(dir,'DOWNLOADS_SHA256SUMS.txt'),'utf8')).toContain('TokGod-macOS-arm64.zip');expect(()=>prepareRelease(dir,'v0.3.2','0.3.1')).toThrow('Tag');}finally{rmSync(dir,{recursive:true,force:true})}
 });
+test('public release refuses unsigned or partially signed updates before generating publication files',()=>{
+ for(const partiallySigned of [false,true]){
+  const dir=fixture(false);try{
+   if(partiallySigned){
+    const file=join(dir,'metadata-darwin-aarch64.json');
+    const meta=JSON.parse(readFileSync(file,'utf8'));
+    meta.signature='fixture-mac-signature';
+    writeFileSync(file,JSON.stringify(meta));
+    writeFileSync(join(dir,meta.archive+'.sig'),meta.signature);
+   }
+   expect(()=>prepareRelease(dir,'v0.3.1','0.3.1','imbyc/TokGod',true)).toThrow('Publishing requires signed');
+   expect(existsSync(join(dir,'latest.json'))).toBe(false);
+   expect(existsSync(join(dir,'release-assets.json'))).toBe(false);
+  }finally{rmSync(dir,{recursive:true,force:true})}
+ }
+});
+test('publisher rejects an unsigned asset list before making any GitHub request',()=>{
+ const dir=fixture(false);try{
+  prepareRelease(dir,'v0.3.1','0.3.1');
+  const result=Bun.spawnSync([process.execPath,'scripts/publish-release.ts','v0.3.1',dir],{
+   cwd:join(import.meta.dir,'..'),
+   env:{...process.env,GITHUB_REPOSITORY:'imbyc/TokGod',GITHUB_REF_TYPE:'tag',GITHUB_REF_NAME:'v0.3.1'},
+   stdout:'pipe',stderr:'pipe',
+  });
+  expect(result.exitCode).not.toBe(0);
+  expect(result.stderr.toString()).toContain('A public release must include the signed automatic-update manifest');
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});
 test('stable download names survive a version change and preserve installer bytes',()=>{
  let names:string[]|undefined;
  for(const version of ['0.3.1','0.3.2']){
