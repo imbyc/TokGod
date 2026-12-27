@@ -1,6 +1,6 @@
 {
   "name": "tokgod",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "private": true,
   "description": "Local AI coding token usage tracker for Codex, Claude and Cursor",
   "type": "module",

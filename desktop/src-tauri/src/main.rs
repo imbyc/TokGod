@@ -136,8 +136,31 @@ fn tray_status(app: tauri::AppHandle, pet: usize, rate: u64, label: String) {
     *app.state::<State>().pet.lock().unwrap() = (pet, rate);
 }
 #[tauri::command]
-fn restart(app: tauri::AppHandle) {
-    app.restart()
+fn restart(app: tauri::AppHandle) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::unix::process::CommandExt;
+        use std::process::Stdio;
+        let binary = tauri::process::current_binary(&app.env()).map_err(|e| e.to_string())?;
+        let bundle = binary
+            .ancestors()
+            .nth(3)
+            .filter(|p| p.extension().is_some_and(|e| e == "app"))
+            .ok_or("请从应用程序目录启动后再更新")?;
+        // Wait for the old process to exit before LaunchServices starts a fresh
+        // WebKit session. Paths are positional arguments, never shell source.
+        Command::new("/bin/sh")
+            .args(["-c", "attempt=0; while kill -0 \"$1\" 2>/dev/null; do [ \"$attempt\" -ge 150 ] && exit 1; attempt=$((attempt+1)); /bin/sleep 0.2; done; exec /usr/bin/open -a \"$2\"", "tokgod-relaunch"])
+            .arg(std::process::id().to_string())
+            .arg(bundle)
+            .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())
+            .process_group(0)
+            .spawn().map_err(|e| format!("无法准备重启：{e}"))?;
+        app.exit(0);
+    }
+    #[cfg(not(target_os = "macos"))]
+    app.request_restart();
+    Ok(())
 }
 #[tauri::command]
 async fn settings() -> Result<Value, String> {
