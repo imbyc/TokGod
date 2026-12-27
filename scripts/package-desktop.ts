@@ -2,6 +2,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync
 import { join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
+import { createMacUpdateArchive } from './mac-update-archive';
 const version=JSON.parse(readFileSync('package.json','utf8')).version as string;
 assert.match(version,/^0\.3\.\d+$/);
 const dir=resolve(process.argv[2]??'artifacts');mkdirSync(dir,{recursive:true});
@@ -23,7 +24,7 @@ if(process.platform==='darwin'){
  run('/usr/bin/codesign',['--verify','--deep','--strict',app]);
  installer=name+'.zip';archive=name+'.app.tar.gz';
  run('/usr/bin/ditto',['-c','-k','--sequesterRsrc','--keepParent',app,join(dir,installer)]);
- run('/usr/bin/tar',['-czf',join(dir,archive),'-C',join(release,'bundle/macos'),'TokGod.app']);
+ createMacUpdateArchive(app,join(dir,archive));
 }else{
  const folder=join(release,'bundle/nsis');
  const installers=readdirSync(folder).filter(n=>n.endsWith('.exe'));
