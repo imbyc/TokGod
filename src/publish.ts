@@ -156,12 +156,17 @@ function ghBin() {
     home ? `${home}/.local/bin/gh` : "",
   ]) {
     if (!bin) continue;
-    const r = Bun.spawnSync([bin, "auth", "token"], {
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-    const token = r.stdout.toString().trim();
-    if (token) return token;
+    try {
+      const r = Bun.spawnSync([bin, "auth", "token"], {
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      if (r.exitCode !== 0) continue;
+      const token = r.stdout.toString().trim();
+      if (token) return token;
+    } catch {
+      // GitHub CLI is optional. Missing `gh` must not crash settings or sync.
+    }
   }
   return "";
 }

@@ -60,7 +60,7 @@ test("enabling GitHub sync without a repository is rejected", () => {
 test("saving an invalid GitHub token does not keep the credential", () => {
   const dir = mkdtempSync(join(tmpdir(), "tokgod-settings-"));
   try {
-    const result = Bun.spawnSync(["bun", "src/desktop.ts", "github-auth-save"], {
+    const result = Bun.spawnSync([process.execPath, "src/desktop.ts", "github-auth-save"], {
       cwd: join(import.meta.dir, ".."),
       env: {
         ...process.env,
@@ -68,6 +68,8 @@ test("saving an invalid GitHub token does not keep the credential", () => {
         TOKMAN_HOME_OVERRIDE: dir,
         TOKMAN_GITHUB_TOKEN_INPUT: "not-a-real-token",
         GITHUB_TOKEN: "",
+        PATH: "/usr/bin:/bin",
+        HOME: dir,
       },
       stdout: "pipe",
       stderr: "pipe",
