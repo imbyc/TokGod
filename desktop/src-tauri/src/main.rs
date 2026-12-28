@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod tray_animation;
 use serde_json::Value;
 use std::{process::Command, sync::Mutex, time::Duration};
 use tauri::{
@@ -220,6 +221,37 @@ fn show(app: &tauri::AppHandle) {
     }
 }
 macro_rules! frames {($name:literal, $($n:literal),*)=>{[$(Image::from_bytes(include_bytes!(concat!("../../public/pets/",$name,"-",$n,".png")))?.to_owned()),*]}}
+fn tray_icons() -> tauri::Result<[Vec<Image<'static>>; 3]> {
+    Ok([
+        frames!("munch", 0, 1, 2, 3, 4, 5, 6, 7),
+        frames!("hamster", 0, 1, 2, 3, 4, 5, 6, 7),
+        frames!("vortex", 0, 1, 2, 3, 4, 5, 6, 7),
+    ]
+    .map(tray_animation::with_bounce))
+}
+
+#[test]
+fn fast_tray_motion_has_no_frozen_frames() -> tauri::Result<()> {
+    for icons in tray_icons()? {
+        let mut animation = tray_animation::Animation::default();
+        let mut previous = None;
+        let mut gulps = 0;
+        for _ in 0..129 {
+            let (frame, delay) = animation.tick(10_000_000);
+            let image = &icons[frame];
+            assert_eq!((image.width(), image.height()), (32, 28));
+            assert!(delay <= Duration::from_millis(150));
+            assert_ne!(previous, Some(image.rgba()));
+            previous = Some(image.rgba());
+            if frame == 6 {
+                gulps += 1;
+            }
+        }
+        assert_eq!(gulps, 4);
+    }
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
@@ -245,11 +277,7 @@ fn main() {
             open_github
         ])
         .setup(|app| {
-            let icons = [
-                frames!("munch", 0, 1, 2, 3, 4, 5, 6, 7),
-                frames!("hamster", 0, 1, 2, 3, 4, 5, 6, 7),
-                frames!("vortex", 0, 1, 2, 3, 4, 5, 6, 7),
-            ];
+            let icons = tray_icons()?;
             let dashboard = MenuItem::with_id(app, "dashboard", "用量仪表盘", true, None::<&str>)?;
             let settings = MenuItem::with_id(app, "settings", "设置", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "退出蹬糕", true, None::<&str>)?;
@@ -281,30 +309,18 @@ fn main() {
             }
             let handle = app.handle().clone();
             std::thread::spawn(move || {
-                let mut i = 0;
+                let mut animation = tray_animation::Animation::default();
                 let mut last = None;
                 loop {
                     let (pet, rate) = *handle.state::<State>().pet.lock().unwrap();
-                    let frame = if rate == 0 {
-                        7
-                    } else if rate >= 10_000_000 && i >= 60 {
-                        6
-                    } else {
-                        i % 6
-                    };
+                    let (frame, delay) = animation.tick(rate);
                     if last != Some((pet, frame)) {
                         if let Some(t) = handle.tray_by_id("usage") {
                             let _ = t.set_icon(Some(icons[pet][frame].clone()));
                         }
                         last = Some((pet, frame));
                     }
-                    i = (i + 1) % 68;
-                    std::thread::sleep(Duration::from_millis(match rate {
-                        0 => 500,
-                        1..=999999 => 300,
-                        1000000..=9999999 => 180,
-                        _ => 110,
-                    }));
+                    std::thread::sleep(delay);
                 }
             });
             let handle = app.handle().clone();
