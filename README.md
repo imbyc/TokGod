@@ -60,6 +60,32 @@
 
 **下载蹬糕，打开就能看本机 AI 用量。** 无需注册 TokGod 账号，也不用安装开发工具。
 
+**懒得自己装？** 把下面这段话复制给 Codex、Claude Code 或 Cursor。它会先识别你的电脑，再安装 Mac 版或 Windows 版。需要这个 AI 能在你的电脑上运行命令；普通网页聊天如果碰不到本机，无法代你安装。
+
+```text
+请帮我安装蹬糕 TokGod 桌面应用。先识别这台电脑的系统和架构，再安装对应版本。不要安装开发工具，不要编译源码，不要改我已有的用量数据和配置。
+
+支持范围：
+- macOS 12 及以上、Apple 芯片（M 系列 / arm64）：安装 Mac 版
+- Windows x64：安装 Windows 版
+- Intel Mac、Windows ARM、Linux 或其他架构：停止，并告诉我目前没有对应安装包
+
+下载地址（始终用 latest，不要改文件名）：
+- 校验文件：https://github.com/imbyc/TokGod/releases/latest/download/DOWNLOADS_SHA256SUMS.txt
+- Mac：https://github.com/imbyc/TokGod/releases/latest/download/TokGod-macOS-arm64.zip
+- Windows：https://github.com/imbyc/TokGod/releases/latest/download/TokGod-Windows-x64-setup.exe
+
+请按下面做：
+1. 判断系统。Mac 上即使用了 Rosetta，也要用 `sysctl -n hw.optional.arm64`；值为 1 才安装 Mac 版。Windows 上用系统架构判断，仅 x64 / AMD64 可安装，ARM64 不要装。
+2. 下载校验文件和对应安装包，只核对我这次下载的那个文件的 SHA-256。不一致就停止。
+3. 如果 TokGod 正在运行，先正常退出。不要删除 ~/.tokman 或 %USERPROFILE%\.tokman。
+4. Mac：用 ditto 解压 ZIP，把 TokGod.app 装到 /Applications；没有写入权限就装到 ~/Applications。不要安装 .app.tar.gz。安装后执行 `xattr -dr com.apple.quarantine` 清掉下载隔离属性，再打开应用。不要关闭 Gatekeeper，不要关闭 SIP。如果系统仍提示无法验证，告诉我去「系统设置 → 隐私与安全性」选择仍要打开。
+5. Windows：对安装包执行 Unblock-File，然后静默安装：安装包路径 /S。这是当前用户安装，不需要管理员。装好后启动 TokGod，程序一般在 %LOCALAPPDATA%\TokGod\。如果 SmartScreen 拦截，让我确认「仍要运行」，不要关闭 SmartScreen 或 Defender。
+6. 确认应用已启动后，告诉我安装路径和版本。Cursor 统计默认关闭，需要的话再按说明开启。不要开启 GitHub 同步。
+```
+
+安装时如果系统弹出安全提示，按 AI 的说明确认即可。不想让 AI 操作电脑，也可以用下面的手动下载。
+
 | 你的电脑 | 下载 | 安装方式 |
 | --- | --- | --- |
 | Mac · Apple 芯片（M 系列） | [下载 Mac 版 ZIP](https://github.com/imbyc/TokGod/releases/latest/download/TokGod-macOS-arm64.zip) | 解压，将 TokGod.app 拖入「应用程序」。 |
