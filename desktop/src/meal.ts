@@ -24,8 +24,9 @@ export function bedtime(hours: { hour: number; total: number }[]) {
   );
 }
 
-/** Picks the single most notable thing about the day; earlier checks win. */
-export function pick(r: Report, now: number): { kind: Kind; vars: Vars } {
+type Topic = { kind: Kind; vars: Vars };
+function topics(r: Report, now: number, rotating = false): Topic[] {
+  const list: Topic[] = [];
   const { isToday, previous, record } = r.context!;
   const total = r.totals.total;
   const sources = r.bySource.filter((s) => s.total > 0);
@@ -35,10 +36,10 @@ export function pick(r: Report, now: number): { kind: Kind; vars: Vars } {
     top: name(top),
     second: name(sources[1]?.source),
   };
-  if (!total) return { kind: isToday ? "empty" : "fasted", vars };
-  if (record && total > record) return { kind: "record", vars };
+  if (!total) return [{ kind: isToday ? "empty" : "fasted", vars }];
+  if (record && total > record) list.push({ kind: "record", vars });
   const clockHour = new Date(now + 28800000).getUTCHours();
-  if (isToday && clockHour < 5) return { kind: "night", vars };
+  if (isToday && (clockHour < 5 || clockHour >= 23)) list.push({ kind: "night", vars });
 
   const hours = r.series
     .map(({ key, ...by }) => {
@@ -52,21 +53,23 @@ export function pick(r: Report, now: number): { kind: Kind; vars: Vars } {
     .filter((h) => h.total > 0);
   const slept = bedtime(hours);
   if (isToday && clockHour < 12 && slept !== undefined)
-    return { kind: "late", vars: { ...vars, time: clock(slept) } };
-  const peak = hours.reduce((a, b) => (b.total > a.total ? b : a));
+    list.push({ kind: "late", vars: { ...vars, time: clock(slept) } });
+
   // An ordinary day's busiest hour is already about 3x its average hour.
-  if (hours.length >= 5 && peak.total >= 1e7) {
+  if (hours.length >= 5) {
+    const peak = hours.reduce((a, b) => (b.total > a.total ? b : a));
     vars.time = clock(peak.hour);
     const guest = peak.main[0];
     const guestTotal = sources.find((s) => s.source === guest)?.total ?? 0;
     // Two sources that are neck and neck have no "main dish" to interrupt.
     if (
+      peak.total >= 1e7 &&
       guest !== top &&
       guestTotal <= sources[0].total * 0.75 &&
       peak.main[1] > peak.total / 2 &&
       peak.total >= total / 10
     )
-      return {
+      list.push({
         kind: "guest",
         vars: {
           ...vars,
@@ -75,28 +78,40 @@ export function pick(r: Report, now: number): { kind: Kind; vars: Vars } {
             sources.find((s) => s.source !== top && s.source !== guest)?.source,
           ),
         },
-      };
-    if (peak.total >= (4 * total) / hours.length) return { kind: "peak", vars };
+      });
+    else if (peak.total >= Math.max(1e7, (4 * total) / hours.length)) list.push({ kind: "peak", vars });
   }
-  if (previous >= 1e6 && total <= previous * 0.7) return { kind: "less", vars };
-  if (previous >= 1e6 && total >= previous * 1.3) return { kind: "more", vars };
-  return {
+  if (previous >= 1e6 && total <= previous * 0.7) list.push({ kind: "less", vars });
+  if (previous >= 1e6 && total >= previous * 1.3) list.push({ kind: "more", vars });
+  list.push({
     kind: !vars.second || sources[0].total >= total * 0.95 ? "single" : "usual",
     vars,
-  };
+  });
+  if (rotating && isToday && clockHour >= 5 && clockHour < 23) {
+    const kind = clockHour < 11 ? "morning" : clockHour < 14 ? "noon" : clockHour < 18 ? "afternoon" : "evening";
+    list.unshift({ kind, vars });
+  }
+  return list;
 }
 
-/** The line only depends on the date and the situation, so polling never reshuffles it. */
-export function meal(r: Report, now = Date.now()) {
-  const { kind, vars } = pick(r, now);
-  const lines = copy[kind].filter((line) =>
+export function pick(r: Report, now: number) {
+  return topics(r, now)[0];
+}
+
+function linesFor({ kind, vars }: Topic) {
+  return copy[kind].filter((line) =>
     [...line.matchAll(/\{(\w+)\}/g)].every((m) => vars[m[1] as keyof Vars]),
   );
+}
+const render = (line: string, vars: Vars) =>
+  line.replace(/\{(\w+)\}/g, (_, key) => vars[key as keyof Vars]!);
+
+/** Stable fallback for past days. */
+export function meal(r: Report, now = Date.now()) {
+  const topic = pick(r, now);
+  const lines = linesFor(topic);
   const day = Math.floor((r.from + 28800000) / 86400000);
-  return lines[day % lines.length].replace(
-    /\{(\w+)\}/g,
-    (_, key) => vars[key as keyof Vars]!,
-  );
+  return render(lines[day % lines.length], topic.vars);
 }
 
 export function compare(r: Report) {
@@ -108,4 +123,67 @@ export function compare(r: Report) {
   if (ratio >= 2) return `${base}的 ${ratio.toFixed(1)} 倍`;
   const pct = Math.round((ratio - 1) * 100);
   return pct ? `比${base} ${pct > 0 ? "↑" : "↓"}${Math.abs(pct)}%` : `和${base}持平`;
+}
+
+const minute = 60_000;
+const interval = 15 * minute;
+
+/** One conversation per window. Only successful today's reports advance it. */
+export function createConversation() {
+  let date: number | undefined;
+  let high = 0;
+  let lastBurst = -Infinity;
+  let samples: { at: number; total: number }[] = [];
+  let recent: { kind: Kind; line: string }[] = [];
+  let current: { at: number; text: string; kind: Kind } | undefined;
+
+  return (r: Report, now = Date.now()) => {
+    if (!r.context) return "";
+    if (!r.context.isToday) return meal(r, now);
+    const { total } = r.totals;
+    const { record } = r.context;
+    if (date !== r.from || (current && now < current.at)) {
+      date = r.from;
+      high = total; // Opening an existing report isn't a new achievement.
+      lastBurst = -Infinity;
+      samples = [];
+      current = undefined;
+    }
+    samples = samples.filter((s) => now - s.at <= 5 * minute);
+    const burst = samples.length > 0 && total > high &&
+      total - samples[0].total >= 1e7 && now - lastBurst >= 30 * minute;
+    const event: Kind | undefined = record && high <= record && total > record ? "record"
+      : high < 1e8 && total >= 1e8 ? "hundredMillion"
+      : burst ? "burst" : undefined;
+    if (event) {
+      samples = [];
+      lastBurst = now;
+    }
+    samples.push({ at: now, total });
+    high = Math.max(total, high);
+
+    const pool = topics(r, now, true);
+    const active = current?.kind;
+    if (!event && current && now - current.at < interval &&
+        (pool.some((t) => t.kind === active) || current.kind === "burst" || current.kind === "hundredMillion"))
+      return current.text;
+
+    // Prefer the least recently spoken topic, then the least recent template.
+    // Store templates, not rendered values: a different hour isn't a new joke.
+    const age = (match: (entry: typeof recent[number]) => boolean) => {
+      const index = recent.findIndex(match);
+      return index < 0 ? Infinity : index;
+    };
+    const topicAge = (t: Topic) => age((entry) => entry.kind === t.kind);
+    const topic: Topic = event ? { kind: event, vars: pool[0].vars }
+      : pool.reduce((a, b) => topicAge(b) > topicAge(a) ? b : a);
+    const lines = linesFor(topic);
+    const lineAge = (line: string) => age((entry) => entry.line === line);
+    const oldest = Math.max(...lines.map(lineAge));
+    const options = lines.filter((line) => lineAge(line) === oldest);
+    const line = options[Math.floor(Math.random() * options.length)];
+    recent = [{ kind: topic.kind, line }, ...recent.slice(0, 39)];
+    current = { at: now, kind: topic.kind, text: render(line, topic.vars) };
+    return current.text;
+  };
 }

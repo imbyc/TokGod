@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { bedtime, clock, compare, meal, pick } from "../desktop/src/meal";
+import { bedtime, clock, compare, createConversation, meal, pick } from "../desktop/src/meal";
 import copy from "../desktop/src/meals.zh-CN.json";
 import type { Report } from "../desktop/src/model";
 import { dayContext } from "../src/day-context";
@@ -25,7 +25,7 @@ function day(hours: Hours, context: Partial<Report["context"]> = {}) {
   } as unknown as Report;
 }
 const kind = (r: Report, t = now) => pick(r, t).kind;
-test("one situation per day, in priority order", () => {
+test("primary recap in priority order", () => {
   const usual = flat({ codex: 2e7, claude: 1e7 }); // 1.8e8
   expect(kind(day({}))).toBe("empty");
   expect(kind(day({}, { isToday: false }))).toBe("fasted");
@@ -106,4 +106,66 @@ test("today compares with yesterday up to now, past days with the full day befor
     isToday: false, previous: 0, record: null,
   });
   db.close();
+});
+
+const minute = 60_000;
+const atHour = (h: string) => Date.parse(`2026-12-23T${h}:00:00+08:00`);
+const usage = (total: number, record: number | null = null) =>
+  day({ "09": { codex: total } }, { record });
+
+test("a fixed morning peak shares the bubble with lunch, growth and sources", () => {
+  const say = createConversation();
+  const r = day({ ...flat({ codex: 1e6, cursor: 2e6 }), "09": { cursor: 8e7 } }, { previous: 2e7 });
+  const start = atHour("11");
+  const first = say(r, start);
+  expect(copy.noon).toContain(first);
+  expect(say(r, start + 14 * minute)).toBe(first);
+  expect(say(r, start + 15 * minute)).toContain("早上九点");
+  expect(say(r, start + 30 * minute)).not.toContain("九点");
+  expect(say(r, start + 45 * minute)).toContain("Cursor");
+  expect(say(r, start + 60 * minute)).not.toBe(first);
+});
+
+test("time bands, empty day rotation, history and non-day views are independent", () => {
+  for (const [hour, lines] of [["04", copy.night], ["05", copy.morning], ["11", copy.noon],
+    ["14", copy.afternoon], ["18", copy.evening], ["23", copy.night]] as const) {
+    expect(lines).toContain(createConversation()(usage(1), atHour(hour)));
+  }
+  const say = createConversation();
+  const empty = day({});
+  const first = say(empty, now);
+  const past = day({ "09": { codex: 5e8 } }, { isToday: false });
+  expect(say(past, now)).toBe(say(past, now + 60 * minute));
+  expect(say({ ...past, context: undefined }, now)).toBe("");
+  expect(say(empty, now + minute)).toBe(first);
+  const cycle = copy.empty.map((_, i) => say(empty, now + i * 15 * minute));
+  expect(new Set(cycle).size).toBe(copy.empty.length);
+});
+
+test("crossings interrupt once, record wins ties, no replay on opening or new day", () => {
+  const say = createConversation();
+  say(usage(99e6), now);
+  const line = say(usage(1e8), now + minute);
+  expect(copy.hundredMillion).toContain(line);
+  expect(say(usage(101e6), now + 2 * minute)).toBe(line);
+  const record = say(usage(103e6, 102e6), now + 3 * minute);
+  expect(say(usage(105e6, 102e6), now + 4 * minute)).toBe(record);
+  const tied = createConversation();
+  tied(usage(99e6, 1e8), now);
+  for (const text of [record, tied(usage(101e6, 1e8), now + minute)])
+    expect(copy.record.map((s) => s.replace("{day}", "今天"))).toContain(text);
+  const nextDay = say({ ...usage(2e8), from: dayStart("2026-12-24") }, now + 86400000);
+  expect(copy.hundredMillion).not.toContain(nextDay);
+  expect(copy.burst).not.toContain(nextDay);
+});
+
+test("bursts accumulate over five minutes, with cooldown and no stale jump", () => {
+  const say = createConversation();
+  say(usage(1e6), now);
+  say(usage(6e6), now + 2 * minute);
+  expect(copy.burst).toContain(say(usage(11e6), now + 5 * minute));
+  say(usage(12e6), now + 21 * minute);
+  expect(copy.burst).not.toContain(say(usage(25e6), now + 22 * minute));
+  expect(copy.burst).not.toContain(say(usage(40e6), now + 35 * minute));
+  expect(copy.burst).toContain(say(usage(50e6), now + 36 * minute));
 });

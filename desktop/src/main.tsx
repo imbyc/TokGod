@@ -18,7 +18,7 @@ import {
 import "./style.css";
 import { SourceIcon, SourceIcons } from "./SourceIcon";
 import { FeedingPet } from "./FeedingPet";
-import { compare, meal } from "./meal";
+import { compare, createConversation } from "./meal";
 import { rank } from "./slogan";
 const colors: Record<string, string> = {
   codex: "#7d9afb",
@@ -160,7 +160,7 @@ function Chart({ r, ids }: { r: Report; ids: string[] }) {
     </section>
   );
 }
-function Dashboard({ r, pet }: { r: Report; pet: number }) {
+function Dashboard({ r, pet, comment }: { r: Report; pet: number; comment: string }) {
   const ids = [
     ...new Set([
       "codex",
@@ -199,7 +199,7 @@ function Dashboard({ r, pet }: { r: Report; pet: number }) {
             预估费用　<b>{usd(r.totals.cost)}</b>
           </span>
           <FeedingPet key={pet} pet={pet} />
-          {r.context && <p className="says">{meal(r)}</p>}
+          {r.context && <p className="says">{comment}</p>}
         </div>
         <div className="breakdown">
           {ids.map((id) => {
@@ -293,6 +293,8 @@ function App() {
   const [period, range] = useState<Period>("day");
   const [date, pick] = useState("");
   const [version, load] = useState(0);
+  const [conversation] = useState(createConversation);
+  const [comment, say] = useState("");
   const [r, set] = useState<Report>();
   const [live, summary] = useState<Live>();
   const slogan = useSlogan(live);
@@ -322,6 +324,7 @@ function App() {
     ])
       .then(([data, l]) => {
         if (valid) {
+          say(conversation(data));
           set(data);
           summary(l);
           fail("");
@@ -331,7 +334,7 @@ function App() {
     return () => {
       valid = false;
     };
-  }, [current, period, version]);
+  }, [current, period, version, conversation]);
   useEffect(() => {
     localStorage.pet = String(pet);
     if (live)
@@ -474,7 +477,7 @@ function App() {
                 </p>
               ))}
             {r ? (
-              <Dashboard r={r} pet={pet} />
+              <Dashboard r={r} pet={pet} comment={comment} />
             ) : (
               !error && <p className="empty">正在读取本机统计…</p>
             )}
