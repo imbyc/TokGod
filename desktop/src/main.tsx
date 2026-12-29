@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { dashboardRefresh, scanStatus } from "./dashboardRefresh";
 import { useSlogan } from "./useSlogan";
 import { Settings } from "./settings";
 import {
@@ -304,13 +305,22 @@ function App() {
     [1, 2].includes(Number(localStorage.pet)) ? Number(localStorage.pet) : 0,
   );
   const current = date || today();
+  const status = scanStatus(
+    live?.lastScanAt,
+    Boolean(error || (live && Object.keys(live.errors).length)),
+    Date.now(),
+  );
   useEffect(() => {
     const nav = listen<string>("navigate", (e) =>
       show(e.payload === "settings"),
     );
-    const done = listen("scanned", () => load((x) => x + 1));
-    const timer = setInterval(() => load((x) => x + 1), 60000);
+    const refresh = dashboardRefresh(() => load((x) => x + 1));
+    const resumed = listen("dashboard-resume", refresh.resume);
+    const done = listen("scanned", refresh.now);
+    const timer = setInterval(refresh.now, 60000);
     return () => {
+      refresh.cancel();
+      resumed.then((f) => f());
       nav.then((f) => f());
       done.then((f) => f());
       clearInterval(timer);
@@ -396,15 +406,9 @@ function App() {
             近一小时　<b>{tokens(live.lastHourTokens)}</b>
           </small>
         )}
-        <small
-          className={
-            live?.lastScanAt && !Object.keys(live.errors).length
-              ? "ok"
-              : "pending"
-          }
-        >
+        <small className={status}>
           {live?.lastScanAt
-            ? "扫描于 " +
+            ? (status === "stale" ? "更新延迟 · " : "扫描于 ") +
               new Date(live.lastScanAt).toLocaleTimeString("zh-CN", {
                 hour: "2-digit",
                 minute: "2-digit",

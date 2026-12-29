@@ -218,6 +218,7 @@ fn show(app: &tauri::AppHandle) {
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
+        let _ = app.emit("dashboard-resume", ());
     }
 }
 macro_rules! frames {($name:literal, $($n:literal),*)=>{[$(Image::from_bytes(include_bytes!(concat!("../../public/pets/",$name,"-",$n,".png")))?.to_owned()),*]}}
@@ -337,6 +338,9 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if matches!(event, tauri::WindowEvent::Focused(true)) {
+                let _ = window.app_handle().emit("dashboard-resume", ());
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let _ = window.hide();

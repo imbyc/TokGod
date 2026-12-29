@@ -116,6 +116,10 @@ header button[aria-pressed="true"] {
   background: var(--shade);
   font-weight: 650;
 }
+header small.stale {
+  color: #e99b36;
+  font-weight: 650;
+}
 header small.ok:before {
   display: inline-block;
   content: "";
