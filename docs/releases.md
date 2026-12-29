@@ -13,7 +13,7 @@
 
 macOS 产物包含可手动安装的 `.zip` 和更新用 `.app.tar.gz`；Windows 包含 NSIS `.exe`。当前仅验证 macOS arm64 与 Windows x64，不宣称其他架构可用。用户运行安装包无需安装 Bun、Rust 或 Node.js。
 
-macOS 使用 `--no-sign` 构建后，打包脚本会对编译后的 Bun 引擎和整个应用逐层 ad-hoc 签名，并执行 `codesign --verify --deep --strict`。这只保证本地包签名一致性，不提供 Developer ID 公证。Windows 暂无 Authenticode 证书。
+macOS 使用 `bash macos/build.sh` 构建原生程序，分别对 Swift 主程序、Bun 引擎、Rust 验签工具和整个应用逐层 ad-hoc 签名，并执行 `codesign --verify --deep --strict`。这只保证本地包签名一致性，不提供 Developer ID 公证。Windows 暂无 Authenticode 证书。
 
 ## 标签发布
 
@@ -48,7 +48,7 @@ GitHub macOS runner 容量不足时，可以接续同一提交的 Windows CI 产
 
 发布验收包括：固定更新地址返回 200、清单版本和下载地址正确、两端下载哈希与签名有效；随后用已安装旧版实际检查、下载、安装并重启，回读安装版本及原有设置。仅更新接口可读或构建成功不算应用内更新验证通过。
 
-macOS 安装后的重启须等待旧进程退出再通过 LaunchServices 打开，避免旧进程尚未结束时启动的新 WebKit 会话出现空白。原有旧版首次升级仍使用旧重启实现，出现空白时正常退出重开即可；修复版自身的重启流程用独立测试构建完成实际升级与页面回读验证。
+0.3.12 起 Mac 原生更新器沿用原清单、公钥、包名和应用标识；下载后和安装前用 minisign-verify 验签，检查解包版本、标识和系统签名，通过同卷原子交换替换旧包。macOS 安装后的重启须等待旧进程退出再通过 LaunchServices 打开，避免旧进程尚未结束时启动的新 WebKit 会话出现空白。原有旧版首次升级仍使用旧重启实现，出现空白时正常退出重开即可；修复版自身的重启流程用独立测试构建完成实际升级与页面回读验证。
 
 Mac 更新归档必须使用不含 AppleDouble 和扩展属性的 ustar 格式。系统 `tar -t` 会隐藏 `._TokGod.app` 等元数据，不能据此认定压缩包只有一个根目录；打包脚本会检查解压后的原始 tar 头，并拦截会让更新器解包失败的条目。仅修正归档容器时保留原标签和程序字节，记录换包轮次、打包脚本提交、新旧哈希与签名；草稿状态完成附件替换和回读后再公开，不能在公开状态混用新旧清单。
 
@@ -64,9 +64,9 @@ bun run typecheck
 bun test test
 cd desktop
 bun install --frozen-lockfile
-bun run tauri build --bundles app --no-sign   # macOS
-# Windows 上改为 --bundles nsis
 cd ..
+bash macos/build.sh   # macOS，不能用旧的 Tauri Mac 构建替代
+# Windows：在 desktop 下执行 bun run tauri build --bundles nsis --no-sign，再回到根目录
 bun scripts/desktop-smoke.ts
 bun scripts/package-desktop.ts
 ```

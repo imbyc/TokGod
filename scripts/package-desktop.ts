@@ -17,6 +17,8 @@ const name=`TokGod_${version}_${target}`;
 let installer:string,archive:string;
 if(process.platform==='darwin'){
  const app=join(release,'bundle/macos/TokGod.app');
+ assert.ok(existsSync(join(app,'Contents/MacOS/tokgod-verify')),'Build the native Mac app with bash macos/build.sh first');
+ assert.equal(Bun.spawnSync(['plutil','-extract','CFBundleShortVersionString','raw',join(app,'Contents/Info.plist')]).stdout.toString().trim(),version,'Wrong Mac bundle version');
  // The compiled Bun sidecar must be signed after compilation. Signing only the
  // outer bundle leaves a modified embedded executable and fails deep verification.
  run('/usr/bin/codesign',['--force','--sign','-',join(app,'Contents/MacOS/tokgod-engine')]);

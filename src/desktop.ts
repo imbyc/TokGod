@@ -1,4 +1,5 @@
 // Local IPC entry point. No HTTP listener, renderer-provided file paths or shell commands.
+import { nativeReport } from "./native-report";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { HOME, loadConfig, saveGithubConfig } from "./config";
@@ -50,7 +51,7 @@ function summary(now: number, day?: ReturnType<typeof report>) {
 async function run() {
   if (cmd === "tray") return tray();
   if (cmd === "live") return summary(Date.now());
-  if (cmd === "report" || cmd === "dashboard") {
+  if (cmd === "report" || cmd === "dashboard" || cmd === "native") {
     if (
       !["day", "week", "month", "year", "all"].includes(range) ||
       !/^\d{4}-\d{2}-\d{2}$/.test(date)
@@ -59,6 +60,7 @@ async function run() {
     const now = Date.now();
     const data = report(db, range as Period, date);
     const view = range === "day" ? { ...data, context: dayContext(db, date, now) } : data;
+    if (cmd === "native") return nativeReport(view, summary(now, data), now, process.argv[5], process.argv[6] === "next");
     return cmd === "report" ? view : { report: view, live: summary(now, data) };
   }
   if (cmd === "scan" || cmd === "tick") {

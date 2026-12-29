@@ -28,11 +28,12 @@ function run(...args: string[]) {
 }
 try {
   // CI has no personal icon directory. Check the actual renderer payload.
-  const assets = resolve("desktop/dist/assets");
+  const mac = process.platform === "darwin";
+  const assets = resolve(mac ? "desktop/src-tauri/target/release/bundle/macos/TokGod.app/Contents/Resources/icons" : "desktop/dist/assets");
   const files = readdirSync(assets);
   for (const id of ["codex", "claude", "cursor"]) {
     const file = files.find(
-      (name) => name.startsWith(id + "-") && name.endsWith(".png"),
+      (name) => mac ? name === id + ".png" : name.startsWith(id + "-") && name.endsWith(".png"),
     );
     assert.ok(file, `Missing bundled ${id} icon`);
     assert.deepEqual(
@@ -108,6 +109,27 @@ try {
     assert.equal(view.live.total, 150);
     assert.equal(view.live.lastHourTokens, 150);
     assert.equal(view.live.cost, run("live").cost);
+  }
+  if (mac) {
+    const contents = resolve(assets, "../..");
+    const deps = Bun.spawnSync(["otool", "-L", join(contents, "MacOS/tokgod-desktop")]);
+    assert.equal(deps.exitCode, 0);
+    assert.match(deps.stdout.toString(), /AppKit.framework/);
+    assert.doesNotMatch(deps.stdout.toString(), /WebKit.framework/);
+    let state = "{}";
+    for (const period of ["day", "week", "month", "year", "all"]) {
+      const native = run("native", period, today, state);
+      assert.equal(native.exact, run("report", period, today).totals.total.toLocaleString("en-US"));
+      assert.equal(native.titles.length, 3);
+      assert.ok(native.bars.every((b: { values: number[] }) => b.values.length === native.sources.length));
+      assert.equal(native.models[0].length, 8);
+      state = native.state;
+    }
+    const first = run("native", "day", today, state);
+    const next = run("native", "day", today, first.state, "next");
+    assert.equal(first.comment, next.comment);
+    assert.notEqual(first.titles[0], next.titles[0]);
+    assert.equal(run("native", "day", "2025-12-23").exact, "170");
   }
   console.log(
     "Packaged engine: scan, deduplication, five periods, tray and dashboard passed",

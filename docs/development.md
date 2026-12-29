@@ -1,16 +1,14 @@
 # 开发与本地构建
 
-`desktop/` 使用 Tauri 2、Rust、React 和 TypeScript。本地界面打入应用，通过受限的进程通信调用随包编译的统计引擎。日常使用不要求另装 Bun、启动 HTTP 服务或打开浏览器。托盘左键打开主窗口，右键打开设置或退出。关闭窗口后继续扫描。
+Mac 使用 `macos/` 中的 AppKit、Core Animation 和 SwiftUI；Windows 使用 `desktop/` 中的 Tauri 2、Rust、React 和 TypeScript。本地界面打入应用，通过受限的进程通信调用随包编译的统计引擎。日常使用不要求另装 Bun、启动 HTTP 服务或打开浏览器。托盘左键打开主窗口，右键打开设置或退出。关闭窗口后继续扫描。
 
-构建需要 Bun 1.3.11、Rust stable 和目标平台的 Tauri 编译依赖（Windows 安装 MSVC C++ Build Tools 与 WebView2，Mac 安装 Xcode 命令行工具）。在对应平台执行：
+构建需要 Bun 1.3.11、Rust stable 和目标平台的编译依赖（Windows 安装 MSVC C++ Build Tools 与 WebView2，Mac 安装 Xcode 及命令行工具）。在对应平台执行：
 
 ```sh
 bun install --frozen-lockfile
 bun test test
-cd desktop
-bun install --frozen-lockfile
-bun run tauri build --bundles app --no-sign   # macOS 本地验证
-# Windows x64：bun run tauri build --bundles nsis --no-sign
+bash macos/build.sh   # Apple Silicon；用 Swift 编译原生窗口，Rust 编译独立验签工具
+# Windows x64：cd desktop && bun install --frozen-lockfile && bun run tauri build --bundles nsis --no-sign
 ```
 
 构建产物在 `desktop/src-tauri/target/release/bundle/`。运行 `bun scripts/package-desktop.ts` 可将双端产物统一放入 `artifacts/`，Mac 产物会先对引擎与应用进行 ad-hoc 签名并深度验证，再生成 ZIP。当前预览构建没有 Apple Developer ID 公证或 Windows Authenticode 签名；ad-hoc 签名不等于通过平台认证。
@@ -21,6 +19,12 @@ bun run tauri build --bundles app --no-sign   # macOS 本地验证
 
 默认关闭 Cursor 账号访问和 GitHub 同步，目标留空；可参考 `config.example.json`。默认不认领无法对应本机会话的历史用量。仅确认早期账号独用时，用户可将 `cursor.allMineBefore` 设为 `YYYY-MM-DD`，将该日北京时间零点以前的非机器人用量归入本人。改回空字符串可关闭，重启负责采集的进程并扫描后生效。品牌图标仅用于标识统计来源。详见 [第三方说明](../THIRD_PARTY_NOTICES.md)。
 
+
+## macOS 常驻和窗口生命周期
+
+- `--tray` 只启动菜单栏；普通启动和点击菜单栏按需打开一个原生窗口。窗口关闭后结束界面进程；常驻进程负责扫描调度、动画、自动检查和经确认的安装。关闭窗口不等于退出。
+- 父子进程通过继承的管道传递状态和动作，不监听端口。扫描、报表和同步按需调用同一个编译后的统计引擎。菜单栏不等待窗口读取数据；切换宠物不改变统计；用量档位不变时不重建动画。
+- 首次从旧版迁移时仅读取宠物、标题模式、自动检查和自动下载四项偏好，不更改既有账本和开机启动项。打开再关闭窗口后检查进程和内存，使用同一用量档位的菜单栏录屏验证动画；同时验证从托盘重新打开、重复启动、日期切换、更新核验及退出。
 
 ## 使用
 

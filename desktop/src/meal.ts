@@ -129,14 +129,16 @@ const minute = 60_000;
 const interval = 15 * minute;
 
 /** One conversation per window. Only successful today's reports advance it. */
-export function createConversation() {
-  let date: number | undefined;
-  let high = 0;
-  let lastBurst = -Infinity;
-  let samples: { at: number; total: number }[] = [];
-  let recent: { kind: Kind; line: string }[] = [];
-  let current: { at: number; text: string; kind: Kind } | undefined;
-
+export interface ConversationState {
+  date?: number;
+  high?: number;
+  lastBurst?: number;
+  samples?: { at: number; total: number }[];
+  recent?: { kind: Kind; line: string }[];
+  current?: { at: number; text: string; kind: Kind };
+}
+export function createConversation(state: ConversationState = {}) {
+  let { date, high = 0, lastBurst = -Infinity, samples = [], recent = [], current } = state;
   return (r: Report, now = Date.now()) => {
     if (!r.context) return "";
     if (!r.context.isToday) return meal(r, now);
@@ -162,6 +164,7 @@ export function createConversation() {
     samples.push({ at: now, total });
     high = Math.max(total, high);
 
+    Object.assign(state, {date, high, lastBurst: Number.isFinite(lastBurst) ? lastBurst : undefined, samples});
     const pool = topics(r, now, true);
     const active = current?.kind;
     if (!event && current && now - current.at < interval &&
@@ -184,6 +187,7 @@ export function createConversation() {
     const line = options[Math.floor(Math.random() * options.length)];
     recent = [{ kind: topic.kind, line }, ...recent.slice(0, 39)];
     current = { at: now, kind: topic.kind, text: render(line, topic.vars) };
+    Object.assign(state, {recent, current});
     return current.text;
   };
 }
