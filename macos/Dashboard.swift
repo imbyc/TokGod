@@ -68,6 +68,7 @@ struct Logo: View {
 struct Pet: View {
   let pet: Int
   let size: CGFloat
+  var scene: String? = nil
   @State private var combo = 0
   @State private var last = Date.distantPast
   @State private var frame = 0
@@ -105,13 +106,19 @@ struct Pet: View {
       }
     } label: {
       HStack(spacing: 0) {
-        Image(nsImage: sprite(pet, frame)).resizable().interpolation(.none).frame(
-          width: size, height: size * 0.875
-        )
-        .scaleEffect(hover && !active ? 1.07 : 1).animation(.easeInOut(duration: 0.2), value: hover)
+        Group {
+          if pet == 0, let scene = scene, !scene.isEmpty, !active {
+            art(scene).aspectRatio(contentMode: .fit)
+              .scaleEffect(1.40, anchor: .bottom).offset(y: size * 0.09)
+          } else {
+            Image(nsImage: sprite(pet, frame)).resizable().interpolation(.none)
+          }
+        }.frame(width: size, height: size * 0.875)
+          .scaleEffect(hover && !active ? 1.07 : 1).animation(
+            .easeInOut(duration: 0.2), value: hover)
         if size > 50 { Color.clear.frame(width: 49, height: 1) }
       }.overlay(alignment: .trailing) {
-        if size > 50 { snacks }
+        if size > 50 && (scene == nil || active) { snacks }
       }.overlay(alignment: .top) {
         if active {
           Text(
@@ -151,6 +158,29 @@ struct Pet: View {
 }
 struct Dashboard: View {
   @ObservedObject var app: App
+  @State private var receipt: PhaseReceiptPresentation?
+  @State private var yesterdayFrom: String?
+  private let receiptSeenKey = "phase.receipt.presented-day"
+  private var receiptCandidate: PhaseReceiptPresentation? {
+    guard !app.settings, app.period == 0, let phase = app.report?.phase,
+      phase.today, let value = phase.receipt
+    else { return nil }
+    return PhaseReceiptPresentation(receipt: value, day: phase.date)
+  }
+  private func presentReceipt(automatically: Bool) {
+    guard receipt == nil, let candidate = receiptCandidate else { return }
+    if automatically && defaults.string(forKey: receiptSeenKey) == candidate.day { return }
+    defaults.set(candidate.day, forKey: receiptSeenKey)
+    receipt = candidate
+  }
+  private func receiptDismissed() {
+    guard let day = yesterdayFrom else { return }
+    yesterdayFrom = nil
+    guard !app.settings, app.period == 0, let phase = app.report?.phase,
+      phase.today, phase.date == day
+    else { return }
+    app.move(-1)
+  }
   var body: some View {
     VStack(spacing: 0) {
       header
@@ -163,7 +193,9 @@ struct Dashboard: View {
             if !app.error.isEmpty { Text(app.error).foregroundColor(.orange) }
             if let r = app.report {
               ForEach(r.errors, id: \.self) { Text($0).foregroundColor(.orange) }
-              if let daily = r.daily { DailyView(r: r, data: daily, pet: app.pet) } else {
+              if let daily = r.daily {
+                DailyView(r: r, data: daily, pet: app.pet)
+              } else {
                 Metrics(r: r, pet: app.pet, period: app.period)
               }
               Trend(r: r).id(app.period)
@@ -177,54 +209,85 @@ struct Dashboard: View {
       }.id(app.settings)
     }.frame(minWidth: 800, minHeight: 510).background(Color.canvas).foregroundColor(.ink)
       .buttonStyle(.plain).font(.system(size: 14))
+      .onAppear { presentReceipt(automatically: true) }
+      .onChange(of: receiptCandidate?.id) { _ in presentReceipt(automatically: true) }
+      .sheet(item: $receipt, onDismiss: receiptDismissed) { value in
+        PhaseReceiptCard(
+          receipt: value.receipt, pet: app.pet,
+          close: { receipt = nil },
+          yesterday: {
+            yesterdayFrom = value.day
+            receipt = nil
+          })
+      }
   }
   var header: some View {
-    HStack(spacing: 10) {
-      Pet(pet: app.pet, size: 38)
-      Button {
-        if app.mode == 0 { app.load(next: true) }
-      } label: {
-        HStack {
-          Text("蹬糕").font(.system(size: 22, weight: .heavy))
-          Text("TokGod").bold().foregroundColor(.muted)
+    GeometryReader { box in
+      HStack(spacing: 10) {
+        Pet(pet: app.pet, size: 38)
+        Button {
+          if app.mode == 0 { app.load(next: true) }
+        } label: {
+          HStack {
+            Text("蹬糕").font(.system(size: 22, weight: .heavy))
+            Text("TokGod").bold().foregroundColor(.muted)
+          }
+        }.padding(.trailing, 8).help("点击换一句标题")
+        if app.mode == 0, let title = app.report?.titles.first, !title.isEmpty,
+          box.size.width > 890
+        {
+          Button {
+            app.load(next: true)
+          } label: {
+            HStack(spacing: 4) {
+              Text(
+                title.hasPrefix("蹬糕 TokGod — ")
+                  ? String(title.dropFirst("蹬糕 TokGod — ".count)) : title
+              )
+              .lineLimit(1).truncationMode(.tail)
+              Image(systemName: "arrow.clockwise").font(.system(size: 10))
+            }.foregroundColor(.accent).font(.system(size: 12, weight: .semibold))
+              .frame(width: min(265, box.size.width - 710), alignment: .leading)
+              .contentShape(Rectangle())
+          }.help("点击换一句：" + title).accessibilityLabel("换一句动态文案：" + title)
         }
-      }.padding(.trailing, 18).help("点击换一句标题")
-      Button {
-        app.settings = false
-      } label: {
-        Text("用量概览").nav(!app.settings)
-      }
-      Button {
-        app.settings = true
-      } label: {
-        Text("设置").nav(app.settings)
-      }
-      Spacer()
-      if let r = app.report {
-        Text("近一小时  ").foregroundColor(.muted) + Text(r.lastHour).bold()
-        Divider().frame(height: 16).padding(.horizontal, 6)
-        if let scan = r.scanned {
-          let date = Date(timeIntervalSince1970: scan / 1000)
-          let stale = Date().timeIntervalSince(date) > 600
-          let healthy = !stale && r.errors.isEmpty && app.error.isEmpty
-          Circle().fill(healthy ? Color(hex: 0x36c390) : .orange).frame(width: 7, height: 7)
-          Text(
-            (stale ? "更新延迟 · " : "扫描于 ")
-              + date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
-          )
-          .foregroundColor(stale ? .orange : .muted)
-        } else {
-          Text("等待扫描")
+        Button {
+          app.settings = false
+        } label: {
+          Text("用量概览").nav(!app.settings)
         }
-      }
-      Button {
-        app.scan(manual: true)
-      } label: {
-        Label(app.scanning ? "刷新中…" : "刷新", systemImage: "arrow.clockwise").padding(8)
-          .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.line)).contentShape(Rectangle())
-      }.disabled(app.scanning).padding(.leading, 6)
-    }.font(.system(size: 13)).lineLimit(1).padding(.horizontal, 35).frame(height: 66).background(
-      Color.panel)
+        Button {
+          app.settings = true
+        } label: {
+          Text("设置").nav(app.settings)
+        }
+        Spacer()
+        if let r = app.report {
+          Text("近一小时  ").foregroundColor(.muted) + Text(r.lastHour).bold()
+          Divider().frame(height: 16).padding(.horizontal, 6)
+          if let scan = r.scanned {
+            let date = Date(timeIntervalSince1970: scan / 1000)
+            let stale = Date().timeIntervalSince(date) > 600
+            let healthy = !stale && r.errors.isEmpty && app.error.isEmpty
+            Circle().fill(healthy ? Color(hex: 0x36c390) : .orange).frame(width: 7, height: 7)
+            Text(
+              (stale ? "更新延迟 · " : "扫描于 ")
+                + date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
+            )
+            .foregroundColor(stale ? .orange : .muted)
+          } else {
+            Text("等待扫描")
+          }
+        }
+        Button {
+          app.scan(manual: true)
+        } label: {
+          Label(app.scanning ? "刷新中…" : "刷新", systemImage: "arrow.clockwise").padding(8)
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.line)).contentShape(Rectangle())
+        }.disabled(app.scanning).padding(.leading, 6)
+      }.font(.system(size: 13)).lineLimit(1).padding(.horizontal, 35).frame(height: 66).background(
+        Color.panel)
+    }.frame(height: 66)
   }
   var toolbar: some View {
     HStack {
@@ -233,11 +296,20 @@ struct Dashboard: View {
           Button {
             app.change(i, app.selected)
           } label: {
-            Text(["日", "周", "月", "年", "全部"][i]).frame(minWidth: 22).chip(i == app.period)
+            Text(["日", "周", "月", "年", "全部"][i]).fixedSize().frame(minWidth: 22).chip(
+              i == app.period)
           }
         }
-      }.segments()
+      }.segments().fixedSize()
       Spacer()
+      if receiptCandidate != nil {
+        Button {
+          presentReceipt(automatically: false)
+        } label: {
+          Text("昨日结算").font(.system(size: 12, weight: .semibold))
+            .padding(.horizontal, 11).frame(height: 30).segmentsButton()
+        }.help("重新查看昨日结算")
+      }
       if app.period != 4 {
         Button {
           app.move(-1)
@@ -334,7 +406,8 @@ struct Trend: View {
   var body: some View {
     VStack(spacing: 17) {
       HStack {
-        Text(r.daily == nil ? "用量趋势" : "分工具小时明细").font(.system(size: 16, weight: .bold)).padding(.trailing, 10)
+        Text(r.daily == nil ? "用量趋势" : "分工具小时明细").font(.system(size: 16, weight: .bold)).padding(
+          .trailing, 10)
         if !r.peak.isEmpty { Text("峰值　" + r.peak).foregroundColor(.muted) }
         Spacer()
         HStack(spacing: 2) {
@@ -345,7 +418,7 @@ struct Trend: View {
               Text(i == 0 ? "图表" : "表格").chip(table == (i == 1))
             }
           }
-        }.segments()
+        }.segments().fixedSize()
       }
       if table {
         line(["时间"] + r.sources.map { $0.id.capitalized } + ["合计"], heading: true)

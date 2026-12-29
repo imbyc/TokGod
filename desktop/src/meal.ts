@@ -1,3 +1,4 @@
+import { growthFor } from "./phase";
 import copy from "./meals.zh-CN.json";
 import type { Report } from "./model";
 export type Kind = keyof typeof copy;
@@ -137,7 +138,7 @@ export interface ConversationState {
   recent?: { kind: Kind; line: string }[];
   current?: { at: number; text: string; kind: Kind };
 }
-export function createConversation(state: ConversationState = {}) {
+function rotatingConversation(state: ConversationState) {
   let { date, high = 0, lastBurst = -Infinity, samples = [], recent = [], current } = state;
   return (r: Report, now = Date.now()) => {
     if (!r.context) return "";
@@ -189,5 +190,24 @@ export function createConversation(state: ConversationState = {}) {
     current = { at: now, kind: topic.kind, text: render(line, topic.vars) };
     Object.assign(state, {recent, current});
     return current.text;
+  };
+}
+
+// Keep existing 15-minute rotation and event priority. Only the rendered line is
+// adapted, so a change of mood never resets a burst/record or its cooldown.
+export function createConversation(state: ConversationState = {}) {
+  const rotate = rotatingConversation(state);
+  return (r: Report, now = Date.now()) => {
+    const text = rotate(r, now);
+    if (!r.context?.history) return text;
+    const g = growthFor(r, now);
+    const kind = r.context.isToday ? state.current?.kind : pick(r, now).kind;
+    if (kind === "record" || kind === "hundredMillion" || kind === "burst") return text;
+    const line = g.lines[r.context.isToday ? Math.floor(now / interval) % g.lines.length : 0];
+    if (g.art === "rest" || g.art === "nap" || (g.king && !r.context.isToday)) return line;
+    if ((g.stage === "吃饱" || g.stage === "撑了") &&
+        (kind === "less" || text.includes("饿了") || text.includes("第一笼"))) return line;
+    if (g.stage === "饿了" && kind === "more") return line;
+    return text;
   };
 }

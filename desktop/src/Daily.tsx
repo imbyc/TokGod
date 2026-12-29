@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { type Report, slots, tokens, usd } from "./model";
 import { overview } from "./overview";
-import { rank } from "./slogan";
 import { compare } from "./meal";
-import { FeedingPet } from "./FeedingPet";
+import { phase } from "./phase";
+import { PhaseDialog, PhaseHero, PhaseReceipt, PhaseRecord } from "./PhaseHero";
 import { SourceIcon } from "./SourceIcon";
 import "./daily.css";
+
+const shownReceipts = new Set<string>();
 
 export function Daily({
   r,
@@ -13,18 +15,44 @@ export function Daily({
   pet,
   comment,
   color,
+  visit,
 }: {
   r: Report;
   ids: string[];
   pet: number;
   comment: string;
   color: (id: string) => string;
+  visit: (date: string) => void;
 }) {
   const [filter, setFilter] = useState("");
   const [output, setOutput] = useState(false);
   const [compact, setCompact] = useState(false);
   const [detail, setDetail] = useState("");
-  const d = overview(r, ids, Date.now());
+  const [now, setNow] = useState(Date.now);
+  const [sheet, setSheet] = useState<"" | "guide" | "receipt">("");
+  const p = phase(r, now);
+  const d = overview(r, ids, now);
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const timer = window.setInterval(tick, 60_000);
+    window.addEventListener("focus", tick);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", tick);
+    };
+  }, []);
+  useEffect(() => {
+    setSheet("");
+    if (!p.today || !p.receipt || shownReceipts.has(p.date)) return;
+    try {
+      if (localStorage.getItem("tokgod.phase.receipt.seen") === p.date) return;
+      localStorage.setItem("tokgod.phase.receipt.seen", p.date);
+    } catch {
+      /* A restricted storage environment still gets once per window. */
+    }
+    shownReceipts.add(p.date);
+    setSheet("receipt");
+  }, [p.date, p.today, p.receipt?.date]);
   const source = ids.includes(filter) ? filter : "";
   const board = d.boards.find(
     (b) => b.source === source && b.output === output,
@@ -38,45 +66,21 @@ export function Daily({
   );
   return (
     <div className="daily">
-      <div
-        className="city"
-        style={{ backgroundImage: `url(/scenes/${d.sky}.png)` }}
-      >
-        <b>
-          {d.heading}　<small>全部工具 · 含缓存</small>
-        </b>
-        <div title={r.totals.total.toLocaleString()}>
-          <strong>{d.digits}</strong> <b>{d.unit}</b> Tokens
-        </div>
-        预估费用　<b>{usd(r.totals.cost)}</b>　 |　用了 {d.models} 个模型
-        <div className="loot" title="每亿 Tokens 一枚金币，十枚换一袋">
-          {d.bags > 0 && (
-            <>
-              <img width="32" src="/scenes/bag.png" alt="钱袋" />
-              {d.bags > 1 && `×${d.bags}`}
-            </>
-          )}
-          <div>
-            {[7, 4, 0].map((start) => (
-              <div key={start}>
-                {Array.from(
-                  {
-                    length: Math.min(
-                      4 - Math.floor(start / 3),
-                      d.coins - start,
-                    ),
-                  },
-                  (_, i) => (
-                    <img key={i} width="19" src="/scenes/coin.png" alt="金币" />
-                  ),
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-        <span className="speech">{comment}</span>
-        <FeedingPet key={pet} pet={pet} />
+      <div className="phase-actions">
+        <small>全部工具 · 含缓存</small>
+        {p.today && p.receipt && (
+          <button onClick={() => setSheet("receipt")}>昨日结算</button>
+        )}
       </div>
+      <PhaseHero
+        key={p.date}
+        p={p}
+        r={r}
+        d={d}
+        pet={pet}
+        comment={comment}
+        guide={() => setSheet("guide")}
+      />
       <div className="boards">
         <section className="panel leaderboard">
           <div className="row">
@@ -136,10 +140,12 @@ export function Daily({
             {(compact ? board.rest3 : board.rest5) ||
               (!board.rows.length ? "暂无用量" : "")}
           </small>
-          <div className="row">
-            <small>
-              {rank(r.totals.total, r.context?.record)}　{compare(r)}
-            </small>
+          <PhaseRecord p={p} />
+          <div className="phase-board-footer">
+            <small>{r.context ? compare(r) : ""}</small>
+            {p.champion && !source && !output && (
+              <small className="phase-champion">{p.champion}</small>
+            )}
             {board.rows.length > 3 && (
               <button onClick={() => setCompact(!compact)}>
                 {compact ? "展开前五" : "只看前三"}
@@ -198,6 +204,27 @@ export function Daily({
           </section>
         </div>
       </div>
+      {sheet === "guide" && (
+        <PhaseDialog title="称号与个人饭量门槛" close={() => setSheet("")}>
+          <div className="phase-paper phase-guide">
+            <h2>
+              {p.badge} · {p.stage}
+            </h2>
+            <p>{p.guide}</p>
+            <button className="phase-primary" onClick={() => setSheet("")}>
+              知道了
+            </button>
+          </div>
+        </PhaseDialog>
+      )}
+      {sheet === "receipt" && p.today && p.receipt && (
+        <PhaseReceipt
+          receipt={p.receipt}
+          pet={pet}
+          close={() => setSheet("")}
+          visit={visit}
+        />
+      )}
       {detail && (
         <dialog
           ref={(el) => {

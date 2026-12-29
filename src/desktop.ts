@@ -6,7 +6,7 @@ import { HOME, loadConfig, saveGithubConfig } from "./config";
 import { getMeta, openDb, setMeta } from "./db";
 import { tokens, usd } from "./usage-format";
 import { lastHourTokens, live, localDate, report, type Period } from "./report";
-import { dayContext } from "./day-context";
+import { phaseContext } from "./phase-context";
 import { signals } from "./slogan-signals";
 import { scan } from "./scan";
 import {
@@ -59,7 +59,7 @@ async function run() {
       throw Error("日期或周期无效");
     const now = Date.now();
     const data = report(db, range as Period, date);
-    const view = range === "day" ? { ...data, context: dayContext(db, date, now) } : data;
+    const view = range === "day" ? { ...data, context: phaseContext(db, date, now) } : data;
     if (cmd === "native") return nativeReport(view, summary(now, data), now, process.argv[5], process.argv[6] === "next");
     return cmd === "report" ? view : { report: view, live: summary(now, data) };
   }

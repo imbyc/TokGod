@@ -75,6 +75,7 @@ struct Bar: Decodable {
   let values: [Double]
 }
 struct Report: Decodable {
+  let phase: Phase?
   let daily: Daily?
   let state, comment, periodTitle, rank, comparison, total, exact, cost, lastHour, peak: String
   let titles, errors, notes, axis: [String]
@@ -136,4 +137,16 @@ func engine<T: Decodable>(_ args: [String], secret: String? = nil, done: @escapi
     }
     DispatchQueue.main.async { done(value) }
   }
+}
+struct Phase: Decodable {
+  let date, stage, ratio, usual, badge, art, champion, recordText, guide: String
+  let today, king: Bool
+  let progress: Double
+  let history: [Double]
+  let lines: [String]
+  let receipt: Receipt?
+}
+struct Receipt: Decodable {
+  let date, title, total, rank, art, comment: String
+  let rows: [[String]]
 }

@@ -44,7 +44,29 @@ export interface Report {
   legacyTokens: number;
   cursorExcluded: { events: number; tokens: number };
   /** Day view only. */
-  context?: { isToday: boolean; previous: number; record: number | null };
+  context?: {
+    isToday: boolean;
+    previous: number;
+    record: number | null;
+    /** Latest seven positive-use days before the selected day, oldest first. */
+    history?: number[];
+    /** Previous Shanghai calendar day, including a day with no usage. */
+    yesterday?: {
+      date: string;
+      total: number;
+      cost: number;
+      previous: number;
+      record: number | null;
+      /** Raw model name merged across sources; empty when no named model used. */
+      leader: string;
+      leaderRatio: number;
+      peakHour: number;
+      peak: number;
+      history: number[];
+    };
+    /** Latest real usage event in milliseconds; null for historical/no-event days. */
+    lastUsage?: number | null;
+  };
 }
 import type { Sample } from "./slogan";
 export interface Live extends Sample {

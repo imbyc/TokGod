@@ -19,15 +19,22 @@ struct Daily: Decodable {
   let tools: [Tool], boards: [Board]
 }
 // Dashboard process only; cache sprite and background loads across refreshes.
-private let sceneImages = NSCache<NSString, NSImage>()
-private func art(_ key: String) -> some View {
+private let sceneImages: NSCache<NSString, NSImage> = {
+  let cache = NSCache<NSString, NSImage>()
+  cache.countLimit = 24
+  cache.totalCostLimit = 24 * 1024 * 1024
+  return cache
+}()
+func art(_ key: String) -> some View {
   let name = key as NSString
   let image: NSImage
   if let cached = sceneImages.object(forKey: name) {
     image = cached
   } else {
     image = NSImage(contentsOf: resources.appendingPathComponent("scenes/\(key).png")) ?? NSImage()
-    sceneImages.setObject(image, forKey: name)
+    sceneImages.setObject(
+      image, forKey: name,
+      cost: Int(image.size.width * image.size.height * 4))
   }
   return Image(nsImage: image).resizable().interpolation(.none)
 }
@@ -47,27 +54,66 @@ struct DailyView: View {
   @State private var output = false
   @State private var compact = false
   @State private var detail = ""
+  @State private var guide = false
+  @State private var bubble = 0
+  @State private var replay = 0
   var body: some View {
-    hero
-    HStack(alignment: .top, spacing: 14) {
-      ranking.frame(maxWidth: .infinity)
-      VStack(spacing: 14) {
-        tools
-        hourly
-      }.frame(minWidth: 275, idealWidth: 330, maxWidth: 390)
-    }.lineLimit(1).minimumScaleFactor(0.78).monospacedDigit()
+    VStack(spacing: 10) {
+      hero
+      if let phase = r.phase {
+        Button {
+          guide = true
+        } label: {
+          PhaseAppetite(phase: phase)
+        }
+        .buttonStyle(.plain).help("查看称号门槛与个人饭量说明")
+      }
+      HStack(alignment: .top, spacing: 14) {
+        ranking.frame(maxWidth: .infinity)
+        VStack(spacing: 14) {
+          tools
+          hourly
+        }.frame(minWidth: 275, idealWidth: 330, maxWidth: 390)
+      }.lineLimit(1).minimumScaleFactor(0.78).monospacedDigit()
+    }.popover(isPresented: $guide) {
+      if let phase = r.phase { PhaseGuide(phase: phase) }
+    }
+    .onChange(of: r.phase?.date) { _ in bubble = 0 }
+    .onChange(of: r.comment) { _ in bubble = 0 }
+    .onChange(of: r.phase?.art) { _ in bubble = 0 }
+  }
+  var utterances: [String] {
+    ([r.comment] + (r.phase?.lines ?? [])).reduce(into: [String]()) { result, line in
+      if !line.isEmpty && !result.contains(line) { result.append(line) }
+    }
   }
   var hero: some View {
     GeometryReader { box in
       ZStack(alignment: .leading) {
         art(data.sky).frame(width: box.size.width, height: 208)
+        if r.phase?.king == true {
+          LinearGradient(
+            colors: [Color(hex: 0x6a334c).opacity(0.65), .clear],
+            startPoint: .leading, endPoint: .trailing)
+          PhaseFireworks(replay: replay)
+        }
         VStack(alignment: .leading, spacing: 7) {
           HStack {
-            Text(data.heading).bold().font(.system(size: 17))
-            Text("全部工具 · 含缓存").font(.caption)
+            Text(data.heading).bold().font(.system(size: 15))
+            if let phase = r.phase {
+              Button {
+                guide = true
+              } label: {
+                PhaseBadge(phase: phase)
+              }
+              .buttonStyle(.plain).help("查看称号门槛")
+            } else {
+              Text("全部工具 · 含缓存").font(.caption)
+            }
           }
           HStack(alignment: .lastTextBaseline, spacing: 6) {
             Text(data.digits).font(.system(size: 84, weight: .heavy)).tracking(-3)
+              .foregroundColor(r.phase?.king == true ? Color(hex: 0xffefb8) : .white)
             Text(data.unit).font(.system(size: 40, weight: .heavy))
             Text("Tokens").bold()
           }.help(r.exact + " Tokens")
@@ -76,7 +122,7 @@ struct DailyView: View {
             Text("  |  用了 \(data.models) 个模型")
           }
         }.lineLimit(1).minimumScaleFactor(0.5).frame(
-          width: box.size.width * 0.48, alignment: .leading
+          width: box.size.width * 0.59, alignment: .leading
         ).padding(.leading, 26)
         HStack(alignment: .bottom, spacing: 3) {
           if data.bags > 0 {
@@ -97,20 +143,45 @@ struct DailyView: View {
         }.help("每亿 Tokens 一枚金币，十枚换一袋").frame(
           width: box.size.width * 0.75, height: 170, alignment: .bottomTrailing
         ).frame(height: 208, alignment: .top)
-        VStack(spacing: 13) {
-          Text(r.comment).font(.system(size: 13, weight: .semibold)).lineLimit(2)
-            .minimumScaleFactor(0.8).padding(9).foregroundColor(Color(hex: 0x241d31)).background(
-              Color(hex: 0xfff3cf)
-            ).cornerRadius(12)
-          Pet(pet: pet, size: 100).offset(x: 16)
+        VStack(spacing: r.phase?.king == true ? 24 : 15) {
+          Button {
+            if !utterances.isEmpty { bubble = (bubble + 1) % utterances.count }
+          } label: {
+            Text(utterances.isEmpty ? r.comment : utterances[bubble % utterances.count])
+              .font(.system(size: 13, weight: .semibold)).lineLimit(2)
+              .minimumScaleFactor(0.8).padding(9).foregroundColor(Color(hex: 0x241d31))
+              .background(Color(hex: 0xfff3cf)).cornerRadius(12)
+          }.buttonStyle(.plain).help("点击气泡换一句；点击宠物投喂")
+            .accessibilityLabel("换一句宠物气泡")
+          Pet(pet: pet, size: 110, scene: r.phase?.art)
+            .overlay(alignment: .topLeading) {
+              if r.phase?.king == true {
+                PhaseCrown(replay: replay).frame(width: 43, height: 30)
+                  .offset(x: 34, y: pet == 0 && r.phase?.art == "stuffed" ? -1 : -18)
+                  .allowsHitTesting(false)
+              }
+            }.offset(x: 16)
         }.frame(width: box.size.width * 0.32, height: 170, alignment: .bottom).frame(
           width: box.size.width, height: 208, alignment: .topTrailing)
+        if r.phase?.king == true {
+          Button {
+            replay += 1
+          } label: {
+            Text("✦ 重放烟花").font(.system(size: 11, weight: .semibold))
+              .padding(.horizontal, 10).padding(.vertical, 5)
+              .foregroundColor(Color(hex: 0xffdf8c)).background(Color.black.opacity(0.35))
+              .cornerRadius(7)
+          }.buttonStyle(.plain).padding(10)
+            .frame(width: box.size.width, height: 208, alignment: .bottomTrailing)
+        }
       }.foregroundColor(.white)
-    }.frame(height: 208).cornerRadius(17)
+    }.frame(height: 208).cornerRadius(17).overlay(
+      RoundedRectangle(cornerRadius: 17).strokeBorder(
+        r.phase?.king == true ? Color(hex: 0xe7b15a) : Color.white.opacity(0.15)))
   }
   var ranking: some View {
     let source = data.tools.contains { $0.id == filter } ? filter : ""
-    return VStack(alignment: .leading, spacing: 10) {
+    return VStack(alignment: .leading, spacing: 7) {
       HStack {
         Text("模型排行").font(.headline)
         Spacer()
@@ -155,14 +226,19 @@ struct DailyView: View {
         }
         Spacer(minLength: 0)
         Text(compact ? b.rest3 : b.rest5).font(.caption).foregroundColor(.muted)
+        if let phase = r.phase, phase.king { PhaseRecord(phase: phase) }
         Rule()
         HStack {
-          Text(r.rank).font(.caption).bold().foregroundColor(.accent)
+          if r.phase == nil { Text(r.rank).font(.caption).bold().foregroundColor(.accent) }
           Text(r.comparison).font(.caption)
           Spacer()
           if b.rows.count > 3 {
             Button(compact ? "展开前五" : "只看前三") { compact.toggle() }.foregroundColor(.accent)
           }
+        }
+        if let champion = r.phase?.champion, !champion.isEmpty, source.isEmpty, !output {
+          Text(champion).font(.caption).foregroundColor(.accent)
+            .lineLimit(2).fixedSize(horizontal: false, vertical: true)
         }
       }
     }.padding(16).frame(minHeight: 366).panel().popover(

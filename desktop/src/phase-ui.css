@@ -1,0 +1,729 @@
+/* Phase UI deliberately leaves the native window title and feeding state alone. */
+header > * {
+  flex-shrink: 0;
+}
+header > .space {
+  flex-shrink: 1;
+}
+header .header-slogan {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  padding: 6px 0;
+  color: var(--soft);
+  font-size: 12px;
+}
+header .header-slogan:hover {
+  background: transparent;
+  color: var(--accent);
+}
+.phase-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin: -3px 0 9px;
+}
+.phase-actions > small {
+  margin-right: auto;
+}
+.phase-actions button {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 6px 12px;
+  font-weight: 650;
+}
+.daily .phase-city {
+  height: clamp(200px, 23vw, 260px);
+  padding: 27px 30px;
+  margin-bottom: 10px;
+  border: 1px solid #4a507c;
+  background-color: #1c2349;
+  background-size: 100% 100%;
+  isolation: isolate;
+}
+.daily .phase-city .phase-total {
+  position: relative;
+  z-index: 2;
+  width: 62%;
+  font-weight: 400;
+  font-size: 14px;
+  white-space: normal;
+}
+.phase-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 30px;
+}
+.phase-label > b {
+  font-size: 16px;
+  line-height: 1.4;
+}
+.phase-city .phase-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 10px;
+  border: 1px solid #aa8ddb;
+  border-radius: 6px;
+  background: #383554;
+  color: #f2e7ff;
+  box-shadow: 0 3px #15132e;
+  font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.phase-badge > span {
+  color: #ffcf6b;
+  font-size: 22px;
+  line-height: 22px;
+}
+.phase-badge img {
+  width: 24px;
+  height: 20px;
+  object-fit: contain;
+}
+.phase-city .phase-badge:hover {
+  background: #4c4164;
+}
+.phase-city .phase-number {
+  margin: 0 0 9px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.phase-city .phase-number strong {
+  font-size: clamp(50px, 8.4vw, 96px);
+  letter-spacing: -4px;
+  font-weight: 850;
+}
+.phase-city .phase-number > b {
+  font-size: clamp(25px, 4vw, 43px);
+}
+.phase-number > span {
+  font-size: 15px;
+  color: #d0d6f9;
+  font-weight: 700;
+}
+.phase-stats {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  font-size: 13px;
+  color: #e0e4ff;
+}
+.phase-stats b {
+  color: #fff;
+}
+.phase-divider {
+  height: 17px;
+  border-left: 1px solid #ffffff50;
+  margin: 0 12px;
+}
+.phase-city .loot {
+  right: 31%;
+  bottom: 18%;
+  z-index: 1;
+  font-size: 12px;
+}
+.phase-city .phase-avatar {
+  position: absolute;
+  width: clamp(108px, 16vw, 172px);
+  height: clamp(84px, 11vw, 120px);
+  right: 5%;
+  bottom: 18%;
+  z-index: 3;
+}
+.phase-avatar .feed.mascot {
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  transform: none;
+}
+.phase-avatar .feed.mascot .petBody {
+  width: 69%;
+}
+.phase-city .loot > b {
+  font-size: 15px;
+  line-height: 1.4;
+}
+.phase-avatar .feed .burp {
+  transform: none;
+  top: 0;
+}
+.phase-avatar .phase-art {
+  display: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.phase-scene .feed[data-phase="idle"] {
+  opacity: 0;
+}
+.phase-scene .feed[data-phase="idle"] ~ .phase-art {
+  display: block;
+}
+.phase-avatar .phase-crown {
+  position: absolute;
+  width: 34%;
+  height: 28%;
+  object-fit: contain;
+  left: 33%;
+  top: -5%;
+  pointer-events: none;
+  filter: drop-shadow(0 0 7px #f9ac3866);
+}
+.phase-city[data-art="stuffed"] .phase-crown {
+  top: 6%;
+}
+.phase-avatar .phase-zzz {
+  position: absolute;
+  right: 0;
+  top: 15%;
+  pointer-events: none;
+  color: #ffecb3;
+  text-shadow: 2px 2px #24174a;
+  font: 900 19px monospace;
+}
+.phase-city .phase-speech,
+.phase-city .phase-speech:hover {
+  position: absolute;
+  z-index: 4;
+  right: 4%;
+  top: 9%;
+  max-width: 33%;
+  padding: 8px 13px;
+  background: #fff3cf;
+  color: #241d31;
+  border-radius: 12px;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.phase-speech::after {
+  content: "";
+  position: absolute;
+  right: 27%;
+  bottom: -7px;
+  border-width: 7px 0 0 8px;
+  border-style: solid;
+  border-color: #fff3cf transparent transparent;
+}
+.phase-city.phase-king {
+  border-color: #e7b15a;
+}
+.phase-king .phase-number strong {
+  color: #fff0bd;
+  text-shadow:
+    0 4px #984638,
+    0 0 27px #ffb24330;
+}
+.phase-king .phase-badge,
+.phase-king .phase-badge:hover {
+  color: #412213;
+  background: linear-gradient(#fff1a8, #ffc24d);
+  border-color: #ffe9a0;
+  box-shadow:
+    0 3px #9b4924,
+    0 0 20px #ffb33540;
+}
+.phase-city .phase-replay {
+  position: absolute;
+  z-index: 4;
+  right: 12px;
+  bottom: 5px;
+  color: #ffe39a;
+  font-size: 11px;
+  padding: 3px 6px;
+  background: #17142b9c;
+}
+.phase-fireworks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+}
+.phase-fireworks i {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  opacity: 0;
+  background: var(--spark);
+  box-shadow: 0 0 7px var(--spark);
+}
+.phase-appetite {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  margin: 0 0 15px;
+  padding: 0 3px;
+  font-size: 12px;
+  text-align: left;
+  color: var(--soft);
+}
+.phase-appetite:hover {
+  background: transparent;
+}
+.phase-appetite > span:first-child,
+.phase-usual {
+  white-space: nowrap;
+}
+.phase-appetite b {
+  color: var(--ink);
+}
+.phase-meter {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 90px;
+  height: 23px;
+  background: var(--line);
+  border-radius: 7px;
+}
+.phase-meter > span {
+  flex: 1;
+  text-align: center;
+  align-content: center;
+  border-right: 3px solid var(--bg);
+  color: var(--soft);
+  font-size: 11px;
+}
+.phase-meter > span:first-child {
+  border-radius: 7px 0 0 7px;
+}
+.phase-meter > span:nth-child(4) {
+  border-radius: 0 7px 7px 0;
+  border: 0;
+}
+.phase-meter > .is-current {
+  background: #e4edbd;
+  color: #46591a;
+  font-weight: 750;
+}
+.phase-meter > i {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 3px;
+  background: #7f9e28;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--bg);
+}
+.phase-record {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 6px 0;
+  padding: 14px 16px;
+  border: 1px solid #d7c3d5;
+  border-radius: 12px;
+  background: linear-gradient(120deg, #f8eef5, #f0edf8);
+}
+.phase-record > div:first-child {
+  min-width: 0;
+}
+.phase-record b {
+  color: #8a5a13;
+  font-size: 13px;
+}
+.phase-record strong {
+  display: block;
+  font-size: 20px;
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.phase-record small {
+  font-size: 11px;
+}
+.phase-history {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  width: 36%;
+  height: 62px;
+  flex-shrink: 0;
+}
+.phase-history i {
+  flex: 1;
+  min-width: 0;
+  border-radius: 3px 3px 0 0;
+  background: #a393b0;
+}
+.phase-history i:last-child {
+  background: #ffd774;
+  box-shadow: 0 0 13px #f8ac3f40;
+}
+.phase-board-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  margin-top: auto;
+}
+.phase-board-footer > small {
+  flex: 1 1 100%;
+}
+.phase-board-footer .phase-champion {
+  color: var(--accent);
+  font-weight: 650;
+  flex: 1;
+}
+.phase-board-footer > button {
+  margin-left: auto;
+  padding: 3px 0 3px 8px;
+}
+.daily dialog.phase-dialog {
+  padding: 0;
+  width: min(448px, 94vw);
+  max-width: 448px;
+  max-height: 90vh;
+  overflow: auto;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 19px;
+  box-shadow: 0 22px 70px #0006;
+}
+.phase-dialog::backdrop {
+  background: #07091bb3;
+  backdrop-filter: blur(5px);
+}
+.phase-sheet {
+  position: relative;
+}
+.phase-exit {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: #151729a8;
+  font-size: 22px;
+  z-index: 1;
+}
+.phase-exit:hover {
+  background: #302847;
+}
+.phase-ticket {
+  position: relative;
+  padding: 24px 25px;
+  padding-right: 140px;
+  color: #fff;
+  background: linear-gradient(115deg, #31254c, #543779);
+}
+.phase-ticket h2 {
+  color: #ffe39a;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.phase-ticket strong {
+  display: block;
+  font-size: 46px;
+  letter-spacing: -2px;
+  line-height: 1.25;
+  margin: 8px 0 2px;
+  overflow-wrap: anywhere;
+}
+.phase-ticket span {
+  color: #e1d7f5;
+  font-size: 13px;
+}
+.phase-ticket img {
+  position: absolute;
+  width: 108px;
+  height: 108px;
+  object-fit: contain;
+  right: 21px;
+  bottom: 16px;
+}
+.phase-paper {
+  padding: 12px 25px 23px;
+}
+.phase-pair {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 11px 0;
+  border-bottom: 1px dashed var(--line);
+  color: var(--soft);
+  font-size: 13px;
+}
+.phase-pair b {
+  color: var(--ink);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.daily .phase-paper p {
+  margin: 14px 0;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+.phase-paper .phase-primary,
+.phase-paper .phase-primary:hover {
+  width: 100%;
+  padding: 12px;
+  border-radius: 9px;
+  background: #ffdb86;
+  color: #32213a;
+  font-weight: 750;
+}
+.phase-guide {
+  padding-top: 28px;
+}
+.phase-guide h2 {
+  padding-right: 25px;
+}
+@media (prefers-color-scheme: dark) {
+  .phase-meter > .is-current {
+    background: #3b452c;
+    color: #e2f39b;
+  }
+  .phase-meter > i {
+    background: #c7ec6b;
+  }
+  .phase-record {
+    border-color: #554359;
+    background: linear-gradient(120deg, #34283a, #24253b);
+  }
+  .phase-record b {
+    color: #ffdf91;
+  }
+  .daily dialog.phase-dialog {
+    border-color: #655479;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .phase-crown {
+    animation: phase-land 0.85s steps(9) both;
+  }
+  .phase-fireworks i {
+    animation: phase-boom 1.5s steps(22) var(--delay) both;
+  }
+  .phase-zzz {
+    animation: phase-sleep 2s steps(4) infinite;
+  }
+  .phase-scene .feed[data-phase="idle"]:hover ~ .phase-art {
+    animation: phase-beg 0.45s ease-in-out infinite alternate;
+  }
+}
+@keyframes phase-land {
+  0% {
+    translate: 0 -70px;
+    opacity: 0;
+  }
+  55% {
+    translate: 0 4px;
+    opacity: 1;
+  }
+  78% {
+    translate: 0 -7px;
+  }
+  100% {
+    translate: 0 0;
+  }
+}
+@keyframes phase-boom {
+  0% {
+    opacity: 0;
+    transform: translateY(45px);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(var(--x), var(--y));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--x), calc(var(--y) + 22px));
+  }
+}
+@keyframes phase-sleep {
+  50% {
+    opacity: 0.2;
+  }
+}
+@keyframes phase-beg {
+  to {
+    transform: translateY(-4%) rotate(3deg);
+  }
+}
+@media (max-width: 900px) {
+  header h1 {
+    margin-right: 8px;
+    font-size: 20px;
+  }
+  .daily .phase-city {
+    padding: 20px;
+    height: 208px;
+  }
+  .phase-label {
+    gap: 6px 8px;
+  }
+  .phase-label > b {
+    font-size: 14px;
+  }
+  .phase-city .phase-badge {
+    font-size: 11px;
+    padding: 2px 7px;
+  }
+  .phase-city .phase-number strong {
+    font-size: 68px;
+  }
+  .phase-stats {
+    font-size: 12px;
+  }
+  .phase-appetite {
+    gap: 10px;
+  }
+  .phase-record {
+    padding: 10px 12px;
+  }
+  .phase-record strong {
+    font-size: 16px;
+  }
+  .phase-history {
+    height: 48px;
+    gap: 4px;
+  }
+}
+@media (max-width: 700px) {
+  header {
+    padding-inline: 3%;
+    gap: 5px;
+  }
+  header h1 {
+    font-size: 18px;
+    margin-right: 2px;
+  }
+  header .wordmark {
+    gap: 4px;
+  }
+  header .wordmark small {
+    font-size: 10px;
+  }
+  header > button:not(.header-slogan) {
+    padding-inline: 8px;
+  }
+  .tools {
+    flex-wrap: wrap;
+    gap: 8px;
+    height: auto;
+    padding-block: 12px;
+  }
+  .tools .seg button {
+    min-width: 36px;
+    padding-inline: 8px;
+  }
+  .date {
+    gap: 5px;
+  }
+  .daily .boards {
+    grid-template-columns: 1fr;
+  }
+  .daily .phase-city {
+    height: 195px;
+    padding: 15px;
+  }
+  .daily .phase-city .phase-total {
+    width: 65%;
+  }
+  .phase-label > b {
+    font-size: 12px;
+  }
+  .phase-city .phase-badge {
+    font-size: 10px;
+  }
+  .phase-city .phase-number {
+    margin-top: 8px;
+  }
+  .phase-city .phase-number strong {
+    font-size: clamp(38px, 9vw, 62px);
+    letter-spacing: -2px;
+  }
+  .phase-city .phase-number > b {
+    font-size: 27px;
+  }
+  .phase-number > span {
+    font-size: 11px;
+  }
+  .phase-stats {
+    font-size: 11px;
+  }
+  .phase-divider {
+    margin-inline: 5px;
+  }
+  .phase-city .phase-speech {
+    font-size: 11px;
+    padding: 6px 9px;
+    max-width: 32%;
+    right: 3%;
+    top: 8%;
+  }
+  .phase-city .phase-avatar {
+    width: 105px;
+    height: 76px;
+    right: 3%;
+    bottom: 18%;
+  }
+  .phase-city .loot {
+    right: 27%;
+    bottom: 14%;
+  }
+  .phase-appetite {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+  .phase-appetite > span:first-child {
+    flex: 1;
+  }
+  .phase-appetite .phase-meter {
+    flex: 1 0 100%;
+    order: 2;
+  }
+  .phase-usual {
+    margin-left: auto;
+  }
+  .phase-ticket {
+    padding-left: 20px;
+    padding-right: 115px;
+  }
+  .phase-ticket img {
+    width: 90px;
+    height: 90px;
+    right: 14px;
+  }
+  .phase-ticket h2 {
+    font-size: 14px;
+  }
+  .phase-ticket strong {
+    font-size: 38px;
+  }
+  .phase-paper {
+    padding-inline: 20px;
+  }
+}

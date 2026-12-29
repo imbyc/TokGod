@@ -5,7 +5,12 @@ const DAY = 86400000;
 const N = "input+cache_read+cache_write+output";
 
 /** What a single day is compared with. Today is measured against yesterday up to the same time. */
-export function dayContext(db: Database, date: string, now: number) {
+export function dayContext(
+  db: Database,
+  date: string,
+  now: number,
+  prior?: { days: number; record: number | null },
+) {
   const from = dayStart(date);
   const isToday = localDate(now) === date;
   const start = from - DAY;
@@ -17,7 +22,8 @@ export function dayContext(db: Database, date: string, now: number) {
          FROM rollup WHERE bucket >= ?1 AND bucket < ?2`,
     )
     .get(start, cut) as { n: number };
-  const history = db
+  // Desktop phase context already has these totals; do not scan history twice.
+  const history = prior ?? db
     .query(
       `SELECT COUNT(*) AS days, MAX(total) AS record FROM (
          SELECT SUM(${N}) AS total FROM rollup WHERE bucket < ?1

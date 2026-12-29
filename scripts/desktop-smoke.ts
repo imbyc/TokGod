@@ -41,6 +41,11 @@ try {
       readFileSync(join("web/icons", id + ".png")),
     );
   }
+  for (const name of ["hungry", "eating", "full", "stuffed", "rest", "nap", "crown"]) {
+    const png = name + ".png";
+    assert.deepEqual(readFileSync(resolve(assets, "../scenes", png)),
+      readFileSync(resolve("desktop/public/scenes", png)), `Wrong scene: ${png}`);
+  }
   const sessions = join(root, ".codex", "sessions");
   mkdirSync(sessions, { recursive: true });
   mkdirSync(join(root, ".tokman"));
@@ -106,6 +111,8 @@ try {
   for (const date of [today, "2025-12-23"]) {
     const view = run("dashboard", "day", date);
     assert.equal(view.report.totals.total, date === today ? 150 : 170);
+    assert.ok(Array.isArray(view.report.context.history));
+    assert.ok(view.report.context.yesterday.date < date);
     assert.equal(view.live.total, 150);
     assert.equal(view.live.lastHourTokens, 150);
     assert.equal(view.live.cost, run("live").cost);
@@ -121,6 +128,11 @@ try {
       const native = run("native", period, today, state);
       assert.equal(native.exact, run("report", period, today).totals.total.toLocaleString("en-US"));
       assert.equal(native.titles.length, 3);
+      if (period === "day") {
+        assert.equal(native.phase.date, today);
+        assert.equal(native.phase.receipt.date, run("report", period, today).context.yesterday.date);
+        assert.ok(native.phase.lines.length > 0);
+      } else assert.equal(native.phase, undefined);
       assert.ok(native.bars.every((b: { values: number[] }) => b.values.length === native.sources.length));
       assert.equal(native.models[0].length, 8);
       state = native.state;

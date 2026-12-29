@@ -36,7 +36,11 @@ export function sky(hour: number) {
   return hour < 5 || hour >= 19 ? 0 : hour < 10 ? 1 : hour < 17 ? 2 : 3;
 }
 export const percent = (ratio: number) =>
-  ratio > 0 && ratio < 0.001 ? "<0.1%" : (ratio * 100).toFixed(1) + "%";
+  ratio > 0 && ratio < 0.001
+    ? "<0.1%"
+    : ratio > 0.999 && ratio < 1
+      ? ">99.9%"
+      : (ratio * 100).toFixed(1) + "%";
 export function toolName(id: string) {
   return (
     (
@@ -47,7 +51,7 @@ export function toolName(id: string) {
     )[id] ?? id
   );
 }
-function label(model: string) {
+export function label(model: string) {
   return model
     .replace(/^gpt-([\d.]+)-?/, "GPT-$1 ")
     .trim()

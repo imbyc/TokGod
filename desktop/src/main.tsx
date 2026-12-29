@@ -166,10 +166,12 @@ function Dashboard({
   r,
   pet,
   comment,
+  visit,
 }: {
   r: Report;
   pet: number;
   comment: string;
+  visit: (date: string) => void;
 }) {
   const ids = [
     ...new Set([
@@ -183,7 +185,7 @@ function Dashboard({
   return (
     <>
       {r.period === "day" ? (
-        <Daily r={r} ids={ids} pet={pet} comment={comment} color={color} />
+        <Daily r={r} ids={ids} pet={pet} comment={comment} color={color} visit={visit} />
       ) : (
         <div className="metrics">
           <div className={"panel total" + (r.context ? " talks" : "")}>
@@ -409,7 +411,13 @@ function App() {
         <button aria-pressed={settings} onClick={() => show(true)}>
           设置
         </button>
-        <div className="space" />
+        {slogan.mode === "dynamic" ? (
+          <button className="header-slogan" onClick={slogan.next}
+            title={`${slogan.caption.replace(/^蹬糕\s+TokGod\s*[—–-]\s*/, "")} · 点击换一句`}
+            aria-label="点击换一句动态标题">
+            {slogan.caption.replace(/^蹬糕\s+TokGod\s*[—–-]\s*/, "")}
+          </button>
+        ) : <div className="space" />}
         {live && (
           <small className="recent">
             近一小时　<b>{tokens(live.lastHourTokens)}</b>
@@ -490,7 +498,11 @@ function App() {
                 </p>
               ))}
             {r ? (
-              <Dashboard r={r} pet={pet} comment={comment} />
+              <Dashboard r={r} pet={pet} comment={comment} visit={(target) => {
+                range("day");
+                pick(target);
+                set(undefined);
+              }} />
             ) : (
               !error && <p className="empty">正在读取本机统计…</p>
             )}
