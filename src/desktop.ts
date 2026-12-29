@@ -3,7 +3,8 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { HOME, loadConfig, saveGithubConfig } from "./config";
 import { getMeta, openDb, setMeta } from "./db";
-import { live, report, type Period } from "./report";
+import { tokens, usd } from "./usage-format";
+import { lastHourTokens, live, localDate, report, type Period } from "./report";
 import { dayContext } from "./day-context";
 import { signals } from "./slogan-signals";
 import { scan } from "./scan";
@@ -26,28 +27,39 @@ const external =
     "print",
     `gui/${process.getuid?.()}/com.zaizuole.tokman`,
   ]).exitCode === 0;
+const interval = Math.max(60, cfg.scanIntervalSec);
+function tray() {
+  const now = Date.now();
+  const { totals } = report(db, "day", localDate(now));
+  return {
+    interval,
+    label: tokens(totals.total) + "  ·  " + usd(totals.cost),
+    rate: lastHourTokens(db, now),
+  };
+}
+function summary(now: number, day?: ReturnType<typeof report>) {
+  const stats = live(db, now, day);
+  return {
+    ...stats,
+    signals: signals(db, now, stats.latest),
+    external,
+    interval,
+    published: JSON.parse(getMeta(db, "publish.last") ?? "null"),
+  };
+}
 async function run() {
-  if (cmd === "report") {
+  if (cmd === "tray") return tray();
+  if (cmd === "live") return summary(Date.now());
+  if (cmd === "report" || cmd === "dashboard") {
     if (
       !["day", "week", "month", "year", "all"].includes(range) ||
       !/^\d{4}-\d{2}-\d{2}$/.test(date)
     )
       throw Error("日期或周期无效");
-    const data = report(db, range as Period, date);
-    return range === "day"
-      ? { ...data, context: dayContext(db, date, Date.now()) }
-      : data;
-  }
-  if (cmd === "live") {
     const now = Date.now();
-    const stats = live(db, now);
-    return {
-      ...stats,
-      signals: signals(db, now, stats.latest),
-      external,
-      interval: Math.max(60, cfg.scanIntervalSec),
-      published: JSON.parse(getMeta(db, "publish.last") ?? "null"),
-    };
+    const data = report(db, range as Period, date);
+    const view = range === "day" ? { ...data, context: dayContext(db, date, now) } : data;
+    return cmd === "report" ? view : { report: view, live: summary(now, data) };
   }
   if (cmd === "scan" || cmd === "tick") {
     if (external) {
@@ -62,7 +74,7 @@ async function run() {
         );
         if (!response.ok) throw Error("旧后台刷新失败");
       }
-      return { external };
+      return { external, tray: tray() };
     }
     const result = await scan(db, cfg);
     const last = JSON.parse(getMeta(db, "publish.last") ?? "null");
@@ -84,7 +96,7 @@ async function run() {
         );
       }
     }
-    return result;
+    return { ...result, tray: tray() };
   }
   if (cmd === "settings") {
     return {

@@ -74,8 +74,15 @@ fn engine_output(output: std::process::Output) -> Result<Value, String> {
     serde_json::from_slice(&output.stdout).map_err(|_| "无法读取本地统计结果".into())
 }
 #[tauri::command]
-async fn report(period: String, date: String) -> Result<Value, String> {
-    tauri::async_runtime::spawn_blocking(move || engine(&["report", &period, &date]))
+async fn dashboard(
+    window: tauri::WebviewWindow,
+    period: String,
+    date: String,
+) -> Result<Value, String> {
+    if !window.is_visible().unwrap_or(true) || window.is_minimized().unwrap_or(false) {
+        return Ok(Value::Null);
+    }
+    tauri::async_runtime::spawn_blocking(move || engine(&["dashboard", &period, &date]))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -108,33 +115,36 @@ fn source_icons(app: tauri::AppHandle) -> std::collections::HashMap<String, Stri
     }
     icons
 }
-#[tauri::command]
-async fn live() -> Result<Value, String> {
-    tauri::async_runtime::spawn_blocking(|| engine(&["live"]))
-        .await
-        .map_err(|e| e.to_string())?
-}
-fn scan(state: &State, cmd: &str) -> Result<Value, String> {
-    let _guard = state.scan.try_lock().map_err(|_| "正在刷新，请稍候")?;
-    engine(&[cmd])
-}
-#[tauri::command]
-async fn refresh(app: tauri::AppHandle) -> Result<Value, String> {
-    tauri::async_runtime::spawn_blocking(move || scan(&app.state::<State>(), "scan"))
-        .await
-        .map_err(|e| e.to_string())?
-}
-#[tauri::command]
-fn tray_status(app: tauri::AppHandle, pet: usize, rate: u64, label: String) {
-    if pet > 2 || label.len() > 100 {
-        return;
-    }
+fn apply_tray(app: &tauri::AppHandle, data: &Value) -> Result<u64, String> {
+    let (Some(label), Some(rate)) = (data["label"].as_str(), data["rate"].as_u64()) else {
+        return Err("无法读取菜单栏统计".into());
+    };
+    // Never hold the animation lock while calling into the OS menu APIs.
+    app.state::<State>().pet.lock().unwrap().1 = rate;
     if let Some(t) = app.tray_by_id("usage") {
         let _ = t.set_tooltip(Some(format!("蹬糕 · 今日 {label}")));
         #[cfg(target_os = "macos")]
         let _ = t.set_title(Some(label));
     }
-    *app.state::<State>().pet.lock().unwrap() = (pet, rate);
+    Ok(data["interval"].as_u64().unwrap_or(300).clamp(60, 86400))
+}
+fn scan(app: &tauri::AppHandle, cmd: &str) -> Result<u64, String> {
+    let state = app.state::<State>();
+    let _guard = state.scan.try_lock().map_err(|_| "正在刷新，请稍候")?;
+    let result = engine(&[cmd])?;
+    apply_tray(app, &result["tray"])
+}
+#[tauri::command]
+async fn refresh(app: tauri::AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || scan(&app, "scan").map(|_| ()))
+        .await
+        .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+fn tray_pet(state: tauri::State<'_, State>, pet: usize) {
+    if pet <= 2 {
+        state.pet.lock().unwrap().0 = pet;
+    }
 }
 #[tauri::command]
 fn restart(app: tauri::AppHandle) -> Result<(), String> {
@@ -264,10 +274,9 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(State::default())
         .invoke_handler(tauri::generate_handler![
-            report,
-            live,
+            dashboard,
             refresh,
-            tray_status,
+            tray_pet,
             source_icons,
             restart,
             settings,
@@ -325,15 +334,17 @@ fn main() {
                 }
             });
             let handle = app.handle().clone();
-            std::thread::spawn(move || loop {
+            std::thread::spawn(move || {
+                // Show the previous snapshot even if the first scan needs the network.
                 let state = handle.state::<State>();
-                let _ = scan(&state, "tick");
-                let _ = handle.emit("scanned", ());
-                let delay = engine(&["live"])
-                    .ok()
-                    .and_then(|v| v["interval"].as_u64())
-                    .unwrap_or(300);
-                std::thread::sleep(Duration::from_secs(delay.clamp(60, 86400)));
+                if let Ok(_guard) = state.scan.try_lock() {
+                    let _ = engine(&["tray"]).and_then(|data| apply_tray(&handle, &data));
+                }
+                loop {
+                    let delay = scan(&handle, "tick").unwrap_or(60);
+                    let _ = handle.emit("scanned", ());
+                    std::thread::sleep(Duration::from_secs(delay));
+                }
             });
             Ok(())
         })

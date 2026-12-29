@@ -92,8 +92,25 @@ try {
   for (const period of ["day", "week", "month", "year", "all"])
     assert.equal(run("report", period, "2025-12-23").totals.total, 170);
   assert.equal(run("live").external, false);
+  const recent = { ...row, timestamp: new Date().toISOString(), payload: { ...row.payload, response_id: "tray-test" } };
+  const today = new Date(Date.now() + 28800000).toISOString().slice(0, 10);
+  writeFileSync(join(sessions, `rollout-${today}.jsonl`), JSON.stringify(recent) + "\n");
+  for (const cmd of ["tick", "scan"]) {
+    const { tray } = run(cmd);
+    assert.equal(tray.rate, 150);
+    assert.equal(tray.label, "150  ·  $0.00");
+    assert.equal(tray.interval, 300);
+    assert.deepEqual(run("tray"), tray);
+  }
+  for (const date of [today, "2025-12-23"]) {
+    const view = run("dashboard", "day", date);
+    assert.equal(view.report.totals.total, date === today ? 150 : 170);
+    assert.equal(view.live.total, 150);
+    assert.equal(view.live.lastHourTokens, 150);
+    assert.equal(view.live.cost, run("live").cost);
+  }
   console.log(
-    "Packaged engine: scan, deduplication, five periods and live passed",
+    "Packaged engine: scan, deduplication, five periods, tray and dashboard passed",
   );
 } finally {
   rmSync(root, { recursive: true, force: true });

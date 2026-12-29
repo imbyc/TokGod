@@ -135,9 +135,7 @@ export function status(db: Database) {
   };
 }
 
-/** Compact payload for the menu bar app. */
-export function live(db: Database, now = Date.now()) {
-  const r = report(db, "day", localDate(now));
+export function lastHourTokens(db: Database, now: number): number {
   const since = now - 3600_000;
   // Raw rows (not the half-hour rollup) so "last hour" is exact.
   const recent = db
@@ -148,6 +146,11 @@ export function live(db: Database, now = Date.now()) {
          SELECT input + cache_read + cache_write + output FROM cursor_events WHERE ts >= ?1 AND ${CURSOR_MINE})`,
     )
     .get(since) as any;
+  return recent.t;
+}
+
+export function live(db: Database, now = Date.now(), day?: ReturnType<typeof report>) {
+  const r = day?.period === "day" && day.date === localDate(now) ? day : report(db, "day", localDate(now));
   const s = status(db);
   return {
     date: r.date,
@@ -155,7 +158,7 @@ export function live(db: Database, now = Date.now()) {
     cost: r.totals.cost,
     sources: r.bySource.map((x) => ({ source: x.source, total: x.total, cost: x.cost })),
     hours: r.series,
-    lastHourTokens: recent.t as number,
+    lastHourTokens: lastHourTokens(db, now),
     lastScanAt: s.lastScan?.at ?? null,
     errors: s.lastScan?.errors ?? {},
     latest: s.latest,

@@ -328,12 +328,10 @@ function App() {
   }, []);
   useEffect(() => {
     let valid = true;
-    Promise.all([
-      invoke<Report>("report", { period, date: current }),
-      invoke<Live>("live"),
-    ])
-      .then(([data, l]) => {
-        if (valid) {
+    invoke<{ report: Report; live: Live } | null>("dashboard", { period, date: current })
+      .then((result) => {
+        if (valid && result) {
+          const { report: data, live: l } = result;
           say(conversation(data));
           set(data);
           summary(l);
@@ -347,13 +345,8 @@ function App() {
   }, [current, period, version, conversation]);
   useEffect(() => {
     localStorage.pet = String(pet);
-    if (live)
-      invoke("tray_status", {
-        pet,
-        rate: live.lastHourTokens,
-        label: tokens(live.total) + "  ·  " + usd(live.cost),
-      });
-  }, [pet, live]);
+    void invoke("tray_pet", { pet });
+  }, [pet]);
   async function refresh() {
     wait(true);
     try {
