@@ -75,6 +75,7 @@ struct Bar: Decodable {
   let values: [Double]
 }
 struct Report: Decodable {
+  let daily: Daily?
   let state, comment, periodTitle, rank, comparison, total, exact, cost, lastHour, peak: String
   let titles, errors, notes, axis: [String]
   let scanned: Double?

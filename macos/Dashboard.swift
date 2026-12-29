@@ -37,7 +37,7 @@ extension View {
       .cornerRadius(8).contentShape(Rectangle())
   }
 }
-private let logos: [String: NSImage] = {
+let logos: [String: NSImage] = {
   var result: [String: NSImage] = [:]
   for id in ["codex", "claude", "cursor", "grok"] {
     let custom = home.appendingPathComponent(".tokman/icons/\(id).png")
@@ -163,7 +163,9 @@ struct Dashboard: View {
             if !app.error.isEmpty { Text(app.error).foregroundColor(.orange) }
             if let r = app.report {
               ForEach(r.errors, id: \.self) { Text($0).foregroundColor(.orange) }
-              Metrics(r: r, pet: app.pet, period: app.period)
+              if let daily = r.daily { DailyView(r: r, data: daily, pet: app.pet) } else {
+                Metrics(r: r, pet: app.pet, period: app.period)
+              }
               Trend(r: r).id(app.period)
               Details(r: r)
               ForEach(r.notes, id: \.self) { Text($0).foregroundColor(.muted) }
@@ -332,7 +334,7 @@ struct Trend: View {
   var body: some View {
     VStack(spacing: 17) {
       HStack {
-        Text("用量趋势").font(.system(size: 16, weight: .bold)).padding(.trailing, 10)
+        Text(r.daily == nil ? "用量趋势" : "分工具小时明细").font(.system(size: 16, weight: .bold)).padding(.trailing, 10)
         if !r.peak.isEmpty { Text("峰值　" + r.peak).foregroundColor(.muted) }
         Spacer()
         HStack(spacing: 2) {

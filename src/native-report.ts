@@ -1,3 +1,4 @@
+import { overview } from "../desktop/src/overview";
 import { compare, createConversation } from "../desktop/src/meal";
 import { rank, rotate, title, type Sample } from "../desktop/src/slogan";
 import { slots, type Report } from "../desktop/src/model";
@@ -32,6 +33,7 @@ export function nativeReport(input: unknown, live: Sample & {
   const from = date(r.from);
   const periodTitle = r.period === "week" ? from + " 至 " + date(r.to - 1) : from.slice(0, r.period === "month" ? 7 : r.period === "year" ? 4 : 10);
   return {
+    daily: r.period === "day" ? overview(r,ids,now) : undefined,
     state: JSON.stringify({ conversation, rotation: next }), titles: [title("dynamic", next.line), title("fixed"), title("off")],
     comment, periodTitle, canAdvance: r.to <= now, rank: rank(r.totals.total, r.context?.record), comparison: r.context ? compare(r) : "",
     total: tokens(r.totals.total), exact: r.totals.total.toLocaleString("en-US"), cost: usd(r.totals.cost),

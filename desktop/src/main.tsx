@@ -1,3 +1,4 @@
+import { Daily } from "./Daily";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
@@ -55,7 +56,7 @@ function Chart({ r, ids }: { r: Report; ids: string[] }) {
   return (
     <section className="panel">
       <div className="row">
-        <h2>用量趋势</h2>
+        <h2>{r.period === "day" ? "分工具小时明细" : "用量趋势"}</h2>
         {peak.total > 0 && (
           <small className="peak">
             峰值　{label(peak.key)} · {tokens(peak.total)}
@@ -161,7 +162,15 @@ function Chart({ r, ids }: { r: Report; ids: string[] }) {
     </section>
   );
 }
-function Dashboard({ r, pet, comment }: { r: Report; pet: number; comment: string }) {
+function Dashboard({
+  r,
+  pet,
+  comment,
+}: {
+  r: Report;
+  pet: number;
+  comment: string;
+}) {
   const ids = [
     ...new Set([
       "codex",
@@ -173,61 +182,65 @@ function Dashboard({ r, pet, comment }: { r: Report; pet: number; comment: strin
   const versus = r.context && compare(r);
   return (
     <>
-      <div className="metrics">
-        <div className={"panel total" + (r.context ? " talks" : "")}>
-          <small>
-            {r.period === "day"
-              ? "单日"
-              : r.period === "week"
+      {r.period === "day" ? (
+        <Daily r={r} ids={ids} pet={pet} comment={comment} color={color} />
+      ) : (
+        <div className="metrics">
+          <div className={"panel total" + (r.context ? " talks" : "")}>
+            <small>
+              {r.period === "week"
                 ? "单周"
                 : r.period === "month"
                   ? "单月"
                   : r.period === "year"
                     ? "全年"
                     : "累计"}
-            用量 · Tokens
-          </small>
-          <strong title={r.totals.total.toLocaleString()}>
-            {tokens(r.totals.total)}
-          </strong>
-          {r.context && (
-            <div className="tags">
-              <em className="rank">{rank(r.totals.total, r.context.record)}</em>
-              {versus && <em>{versus}</em>}
-            </div>
-          )}
-          <span>
-            预估费用　<b>{usd(r.totals.cost)}</b>
-          </span>
-          <FeedingPet key={pet} pet={pet} />
-          {r.context && <p className="says">{comment}</p>}
-        </div>
-        <div className="breakdown">
-          {ids.map((id) => {
-            const usage = r.bySource.find((s) => s.source === id);
-            const n = usage?.total ?? 0;
-            const pct = (n / (r.totals.total || 1)) * 100;
-            return (
-              <div key={id} className="source">
-                <div className="row">
-                  <b>
-                    <SourceIcon id={id} />
-                    {id}
-                  </b>
-                  <small>
-                    {pct > 0 && pct < 0.1 ? "<0.1" : pct.toFixed(1)}%
-                  </small>
-                </div>
-                <strong title={n.toLocaleString()}>{tokens(n)}</strong>
-                <span>{usd(usage?.cost ?? 0)}</span>
-                <div className="rail">
-                  <div style={{ width: pct + "%", background: color(id) }} />
-                </div>
+              用量 · Tokens
+            </small>
+            <strong title={r.totals.total.toLocaleString()}>
+              {tokens(r.totals.total)}
+            </strong>
+            {r.context && (
+              <div className="tags">
+                <em className="rank">
+                  {rank(r.totals.total, r.context.record)}
+                </em>
+                {versus && <em>{versus}</em>}
               </div>
-            );
-          })}
+            )}
+            <span>
+              预估费用　<b>{usd(r.totals.cost)}</b>
+            </span>
+            <FeedingPet key={pet} pet={pet} />
+            {r.context && <p className="says">{comment}</p>}
+          </div>
+          <div className="breakdown">
+            {ids.map((id) => {
+              const usage = r.bySource.find((s) => s.source === id);
+              const n = usage?.total ?? 0;
+              const pct = (n / (r.totals.total || 1)) * 100;
+              return (
+                <div key={id} className="source">
+                  <div className="row">
+                    <b>
+                      <SourceIcon id={id} />
+                      {id}
+                    </b>
+                    <small>
+                      {pct > 0 && pct < 0.1 ? "<0.1" : pct.toFixed(1)}%
+                    </small>
+                  </div>
+                  <strong title={n.toLocaleString()}>{tokens(n)}</strong>
+                  <span>{usd(usage?.cost ?? 0)}</span>
+                  <div className="rail">
+                    <div style={{ width: pct + "%", background: color(id) }} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
       <Chart r={r} ids={ids} />
       <section className="panel">
         <h2>
@@ -328,7 +341,10 @@ function App() {
   }, []);
   useEffect(() => {
     let valid = true;
-    invoke<{ report: Report; live: Live } | null>("dashboard", { period, date: current })
+    invoke<{ report: Report; live: Live } | null>("dashboard", {
+      period,
+      date: current,
+    })
       .then((result) => {
         if (valid && result) {
           const { report: data, live: l } = result;
