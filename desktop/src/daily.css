@@ -126,9 +126,13 @@
   border-radius: 6px;
 }
 .toolLine {
-  grid-template-columns: 108px 1fr 60px 46px;
+  grid-template-columns: 116px 1fr 60px 46px;
   font-size: 13px;
   height: 40px;
+}
+.toolLine .source-icon {
+  margin-right: 0;
+  transform: none;
 }
 .toolLine b {
   display: flex;
