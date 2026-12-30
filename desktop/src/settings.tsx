@@ -1,3 +1,4 @@
+import { WeatherSettings } from "./weather";
 import React, { useState, useEffect, useRef } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
@@ -351,6 +352,7 @@ export function Settings({
         )}
         {startError && <p>{startError}</p>}
       </div>
+      <WeatherSettings />
       <h2>GitHub 同步</h2>
       <div className="panel">
         <p className="githubLead">

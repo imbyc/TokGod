@@ -50,6 +50,27 @@ private struct Rail: View {
 }
 struct DailyView: View {
   let r: Report, data: Daily, pet: Int
+  @ObservedObject private var weather = WeatherStore.shared
+  var sky: Conditions? {
+    guard let phase = r.phase, phase.today else { return nil }
+    return weather.current
+  }
+  @State private var performing = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  var base: String { r.phase?.art == "nap" ? "night" : data.sky }
+  var backdrop: String {
+    guard let kind = sky?.kind else { return data.sky }
+    if base == "night" && kind == "snow" { return "snowfall" }
+    if base != "noon" || kind == "sun" { return base }
+    return kind == "fog" ? "mist" : "overcast"
+  }
+  var skit: Conditions? {
+    if reduceMotion || (sky?.kind == "sun" && base == "night") { return nil }
+    guard let phase = r.phase, !phase.king, !["nap", "rest"].contains(phase.art), sky?.line != nil
+    else { return nil }
+    return sky
+  }
+  var interaction: Conditions? { performing ? skit : nil }
   @State private var filter = ""
   @State private var output = false
   @State private var compact = false
@@ -76,6 +97,23 @@ struct DailyView: View {
         }.frame(minWidth: 275, idealWidth: 330, maxWidth: 390)
       }.lineLimit(1).minimumScaleFactor(0.78).monospacedDigit()
     }
+    .task(id: skit?.kind) {
+      performing = false
+      guard skit != nil else { return }
+      while !Task.isCancelled {
+        performing = true
+        try? await Task.sleep(nanoseconds: 4_000_000_000)
+        if Task.isCancelled { return }
+        performing = false
+        try? await Task.sleep(nanoseconds: 12_000_000_000)
+      }
+    }
+    .onAppear { if r.phase?.today == true { weather.refresh() } }
+    .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { _ in
+      if r.phase?.today == true { weather.refresh() }
+    }
+    .onChange(of: r.phase?.today) { if $0 == true { weather.refresh() } }
+    .onChange(of: sky?.kind) { _ in bubble = 0 }
     .onChange(of: r.phase?.date) { _ in bubble = 0 }
     .onChange(of: pet) { _ in bubble = 0 }
     .onChange(of: r.comment) { _ in bubble = 0 }
@@ -91,7 +129,10 @@ struct DailyView: View {
   var hero: some View {
     GeometryReader { box in
       ZStack(alignment: .leading) {
-        art(data.sky).frame(width: box.size.width, height: 208)
+        art(backdrop).frame(width: box.size.width, height: 208)
+        if let kind = sky?.kind, kind != "sun" || base == "noon" {
+          WeatherSky(kind: kind).frame(width: box.size.width, height: 208)
+        }
         if r.phase?.king == true {
           LinearGradient(
             colors: [Color(hex: 0x6a334c).opacity(0.65), .clear],
@@ -148,20 +189,27 @@ struct DailyView: View {
           Button {
             if !utterances.isEmpty { bubble = (bubble + 1) % utterances.count }
           } label: {
-            Text(utterances.isEmpty ? r.comment : utterances[bubble % utterances.count])
-              .font(.system(size: 13, weight: .semibold)).lineLimit(2)
-              .minimumScaleFactor(0.8).padding(9).foregroundColor(Color(hex: 0x241d31))
-              .background(Color(hex: 0xfff3cf)).cornerRadius(12)
+            Text(
+              bubble == 0 && interaction != nil
+                ? (interaction?.line ?? r.comment)
+                : (utterances.isEmpty ? r.comment : utterances[bubble % utterances.count])
+            )
+            .font(.system(size: 13, weight: .semibold)).lineLimit(2)
+            .minimumScaleFactor(0.8).padding(9).foregroundColor(Color(hex: 0x241d31))
+            .background(Color(hex: 0xfff3cf)).cornerRadius(12)
           }.buttonStyle(.plain).help("点击气泡换一句；点击宠物投喂")
             .accessibilityLabel("换一句宠物气泡")
-          Pet(pet: pet, size: 110, scene: r.phase?.art, idleFrame: r.phase?.petFrame ?? 0)
-            .overlay(alignment: .topLeading) {
-              if r.phase?.king == true {
-                PhaseCrown(replay: replay).frame(width: 43, height: 30)
-                  .offset(x: 34, y: pet == 0 && r.phase?.art == "stuffed" ? -1 : -18)
-                  .allowsHitTesting(false)
-              }
-            }.offset(x: 16)
+          Pet(
+            pet: pet, size: 110, scene: r.phase?.art, idleFrame: r.phase?.petFrame ?? 0,
+            weather: interaction?.kind
+          )
+          .overlay(alignment: .topLeading) {
+            if r.phase?.king == true {
+              PhaseCrown(replay: replay).frame(width: 43, height: 30)
+                .offset(x: 34, y: pet == 0 && r.phase?.art == "stuffed" ? -1 : -18)
+                .allowsHitTesting(false)
+            }
+          }.offset(x: 16)
         }.frame(width: box.size.width * 0.32, height: 170, alignment: .bottom).frame(
           width: box.size.width, height: 208, alignment: .topTrailing)
         if r.phase?.king == true {

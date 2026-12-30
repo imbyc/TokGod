@@ -1,4 +1,12 @@
 import {
+  WeatherPet,
+  WeatherSky,
+  skies,
+  useSky,
+  useSkit,
+  weatherBase,
+} from "./weather";
+import {
   useEffect,
   useRef,
   useState,
@@ -157,10 +165,20 @@ export function PhaseHero({
   // Automatic conversation stays in charge until the user asks for another line.
   const lines =
     pet && p.petLines.length ? [p.petLines[pet - 1], ...p.lines] : p.lines;
+  const sky = useSky(p.today);
+  const base = p.art === "nap" ? "night" : d.sky;
+  const interaction = useSkit(
+    !p.king &&
+      p.art !== "nap" &&
+      p.art !== "rest" &&
+      !(sky === "sun" && base === "night")
+      ? sky
+      : undefined,
+  );
   const speech =
     line && lines.length
       ? lines[(line - 1) % lines.length]
-      : comment || lines[0] || "";
+      : (interaction && skies[interaction][1]) || comment || lines[0] || "";
   const art = pet === 0 ? `/scenes/${p.art}.png` : sprite(pet, p.petFrame);
   const scene = failedArt !== art;
   const progress = Math.min(1, Math.max(0, p.progress));
@@ -172,16 +190,17 @@ export function PhaseHero({
         : p.stage === "吃饱"
           ? 2
           : 3;
-  useEffect(() => setLine(0), [p.date, p.art, comment, pet]);
+  useEffect(() => setLine(0), [p.date, p.art, comment, pet, sky]);
   return (
     <>
       <div
         className={`city phase-city${p.king ? " phase-king" : ""}`}
         data-art={p.art}
         style={{
-          backgroundImage: `${p.king ? "linear-gradient(100deg, #ac53464d, transparent 70%), " : ""}url(/scenes/${p.art === "nap" ? "night" : d.sky}.png)`,
+          backgroundImage: `${p.king ? "linear-gradient(100deg, #ac53464d, transparent 70%), " : ""}url(/scenes/${weatherBase(base, sky)}.png)`,
         }}
       >
+        {sky && (sky !== "sun" || base === "noon") && <WeatherSky kind={sky} />}
         <div className="phase-total">
           <div className="phase-label">
             <b>{d.heading}</b>
@@ -264,6 +283,9 @@ export function PhaseHero({
               alt=""
               onError={() => setFailedArt(art)}
             />
+          )}
+          {scene && interaction && (
+            <WeatherPet key={interaction} kind={interaction} pet={pet} />
           )}
           {p.king && (
             <img

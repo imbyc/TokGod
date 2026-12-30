@@ -1,3 +1,4 @@
+import { WeatherProvider } from "./weather";
 import { Daily } from "./Daily";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -514,6 +515,8 @@ function App() {
 }
 createRoot(document.getElementById("root")!).render(
   <SourceIcons>
-    <App />
+    <WeatherProvider>
+      <App />
+    </WeatherProvider>
   </SourceIcons>,
 );

@@ -70,6 +70,7 @@ struct Pet: View {
   let size: CGFloat
   var scene: String? = nil
   var idleFrame = 0
+  var weather: String? = nil
   @State private var combo = 0
   @State private var last = Date.distantPast
   @State private var frame = 0
@@ -108,7 +109,10 @@ struct Pet: View {
     } label: {
       HStack(spacing: 0) {
         Group {
-          if pet == 0, let scene = scene, !scene.isEmpty, !active {
+          if let weather = weather, !active {
+            WeatherAnimation(kind: weather, pet: pet).frame(width: 200, height: 113)
+              .offset(y: 1)
+          } else if pet == 0, let scene = scene, !scene.isEmpty, !active {
             art(scene).aspectRatio(contentMode: .fit)
               .scaleEffect(1.40, anchor: .bottom).offset(y: size * 0.09)
           } else {

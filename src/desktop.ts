@@ -1,4 +1,5 @@
 // Local IPC entry point. No HTTP listener, renderer-provided file paths or shell commands.
+import { weather } from "./weather";
 import { nativeReport } from "./native-report";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -17,6 +18,14 @@ import {
   saveGithubToken,
 } from "./publish";
 const [cmd, range, date] = process.argv.slice(2);
+if (cmd === "weather") {
+  try {
+    console.log(JSON.stringify(await weather(range, date)));
+  } catch {
+    console.log("null");
+  }
+  process.exit(0);
+}
 const cfg = loadConfig();
 const db = openDb();
 const external =

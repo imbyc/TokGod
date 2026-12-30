@@ -74,6 +74,15 @@ fn engine_output(output: std::process::Output) -> Result<Value, String> {
     serde_json::from_slice(&output.stdout).map_err(|_| "无法读取本地统计结果".into())
 }
 #[tauri::command]
+async fn weather(action: String, value: String) -> Result<Value, String> {
+    if !matches!(action.as_str(), "search" | "current") || value.len() > 256 {
+        return Err("无效天气请求".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || engine(&["weather", &action, &value]))
+        .await
+        .map_err(|e| e.to_string())?
+}
+#[tauri::command]
 async fn dashboard(
     window: tauri::WebviewWindow,
     period: String,
@@ -280,6 +289,7 @@ fn main() {
             source_icons,
             restart,
             settings,
+            weather,
             github_repos,
             settings_save,
             github_auth_save,

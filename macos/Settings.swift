@@ -87,6 +87,7 @@ struct Preferences: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       section("菜单栏与托盘") { general }
+      section("天气背景") { WeatherSettings() }
       section("GitHub 同步") { github.disabled(sync.busy) }
       section("关于蹬糕") { about }
       Text("关闭窗口后继续在托盘运行。要停止统计，请从托盘菜单退出。").hint()

@@ -35,3 +35,11 @@ Cursor 统计需要用户自行在 `~/.tokman/config.json` 中设置 `"cursor": 
 macOS、Windows 桌面版和网页仪表盘共用 `web/icons/` 里的 Codex、Claude、Cursor 图标，首次启动即可离线显示。图标不属于本项目的 MIT 授权范围，见 [第三方说明](../THIRD_PARTY_NOTICES.md)。
 
 可选：在用户主目录的 `.tokman/icons/` 放入 `codex.png`、`claude.png`、`cursor.png` 或 `grok.png`（每张最多 512 KiB），重启桌面应用即可覆盖默认图标。个人覆盖文件不会参与打包或同步。缺少或无法加载时优先使用内置品牌图标，再回退到通用图形。
+
+### 桌面天气背景
+
+「设置 → 天气背景」默认开启，首次需手动搜索并选择城市。未选城市时不自动查询天气；不会读取系统定位、Wi-Fi 或通过 IP 推断位置。点击搜索会将城市名发至 `geocoding-api.open-meteo.com`；选中后用保留两位小数的城市中心经纬度向 `api.open-meteo.com` 查询天气代码和风速。服务商可以看到请求来源 IP。不会附带用量、聊天、账号或 GitHub 凭据。城市和开关只保存在本机，不参与同步。
+
+仅今日概览显示天气。窗口打开期间约每 30 分钟刷新；天气不可用时恢复原时段背景。关闭后不再发起天气请求，保留城市，点「清除城市」可移除。已发出的请求可能完成，但不再应用其结果。
+
+天气数据来自 [Open-Meteo](https://open-meteo.com/)，城市数据来自 [GeoNames](https://www.geonames.org/)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 映射为场景，风速 ≥ 30 km/h 且无降水和雾时显示大风。使用[非商业免费接口](https://open-meteo.com/en/terms)，商业分发前需重新核对许可。
