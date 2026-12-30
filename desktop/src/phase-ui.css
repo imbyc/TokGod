@@ -110,6 +110,19 @@ header .header-slogan:hover {
   color: #d0d6f9;
   font-weight: 700;
 }
+.phase-number .usage-comparison {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: #0b1936d1;
+  color: white;
+  font-size: clamp(12px, 1.35vw, 14px);
+  font-style: normal;
+  font-weight: 700;
+}
+.usage-comparison .up { color: #ffcc70; }
+.usage-comparison .down { color: #70f3cb; }
 .phase-stats {
   display: flex;
   align-items: center;

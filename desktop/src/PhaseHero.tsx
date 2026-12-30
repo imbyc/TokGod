@@ -13,6 +13,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
+import { comparisonBadge } from "./meal";
 import { FeedingPet } from "./FeedingPet";
 import { sprite, usd, type Report } from "./model";
 import type { overview } from "./overview";
@@ -181,6 +182,7 @@ export function PhaseHero({
       : (interaction && skies[interaction][1]) || comment || lines[0] || "";
   const art = pet === 0 ? `/scenes/${p.art}.png` : sprite(pet, p.petFrame);
   const scene = failedArt !== art;
+  const badge = comparisonBadge(r);
   const progress = Math.min(1, Math.max(0, p.progress));
   const stageIndex =
     p.stage === "休息" || p.stage === "饿了"
@@ -220,6 +222,11 @@ export function PhaseHero({
           </div>
           <div className="phase-number" title={r.totals.total.toLocaleString()}>
             <strong>{d.digits}</strong> <b>{d.unit}</b> <span>Tokens</span>
+            {badge && (
+              <em className="usage-comparison" title={badge.detail}>
+                {badge.prefix}<b className={badge.direction}>{badge.value}</b>
+              </em>
+            )}
           </div>
           <div className="phase-stats">
             预估费用　<b>{usd(r.totals.cost)}</b>

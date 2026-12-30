@@ -46,6 +46,7 @@ export interface Report {
   /** Day view only. */
   context?: {
     isToday: boolean;
+    asOf?: number;
     previous: number;
     record: number | null;
     /** Latest seven positive-use days before the selected day, oldest first. */

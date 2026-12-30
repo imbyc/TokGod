@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct Daily: Decodable {
+  struct Comparison: Decodable {
+    let prefix, value, direction, detail: String
+  }
   struct Tool: Decodable {
     let id, name, count, share: String
     let ratio: Double
@@ -154,11 +157,21 @@ struct DailyView: View {
             }
           }
           HStack(alignment: .lastTextBaseline, spacing: 6) {
-            Text(data.digits).font(.system(size: 84, weight: .heavy)).tracking(-3)
-              .foregroundColor(r.phase?.king == true ? Color(hex: 0xffefb8) : .white)
-            Text(data.unit).font(.system(size: 40, weight: .heavy))
-            Text("Tokens").bold()
-          }.help(r.exact + " Tokens")
+            Group {
+              Text(data.digits).font(.system(size: 84, weight: .heavy)).tracking(-3)
+                .foregroundColor(r.phase?.king == true ? Color(hex: 0xffefb8) : .white)
+              Text(data.unit).font(.system(size: 40, weight: .heavy))
+              Text("Tokens").bold()
+            }.help(r.exact + " Tokens")
+            if let badge = r.badge {
+              let tint = badge.direction == "up" ? Color(hex: 0xffcc70) : Color(hex: 0x70f3cb)
+              (Text(badge.prefix) + Text(badge.value).foregroundColor(tint))
+                .font(.system(size: 14, weight: .bold)).foregroundColor(.white)
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(Color(hex: 0x0b1936).opacity(0.82))
+                .cornerRadius(9).help(badge.detail).layoutPriority(1)
+            }
+          }
           HStack {
             Text("预估费用  " + r.cost).bold()
             Text("  |  用了 \(data.models) 个模型")
@@ -279,7 +292,6 @@ struct DailyView: View {
         Rule()
         HStack {
           if r.phase == nil { Text(r.rank).font(.caption).bold().foregroundColor(.accent) }
-          Text(r.comparison).font(.caption)
           Spacer()
           if b.rows.count > 3 {
             Button(compact ? "展开前五" : "只看前三") { compact.toggle() }.foregroundColor(.accent)

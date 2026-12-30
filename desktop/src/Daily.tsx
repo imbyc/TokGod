@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { type Report, slots, tokens, usd } from "./model";
 import { overview } from "./overview";
-import { compare } from "./meal";
 import { phase } from "./phase";
 import { PhaseDialog, PhaseHero, PhaseReceipt, PhaseRecord } from "./PhaseHero";
 import { SourceIcon } from "./SourceIcon";
@@ -159,7 +158,6 @@ export function Daily({
           </small>
           <PhaseRecord p={p} />
           <div className="phase-board-footer">
-            <small>{r.context ? compare(r) : ""}</small>
             {p.champion && !source && !output && (
               <small className="phase-champion">{p.champion}</small>
             )}

@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { bedtime, clock, compare, createConversation, meal, pick } from "../desktop/src/meal";
+import { bedtime, clock, compare, comparisonBadge, createConversation, meal, pick } from "../desktop/src/meal";
 import copy from "../desktop/src/meals.zh-CN.json";
 import type { Report } from "../desktop/src/model";
 import { dayContext } from "../src/day-context";
@@ -74,6 +74,20 @@ test("lines are stable, complete and free of digits", () => {
   expect([0, 2, 10, 12, 14, 20, 23].map(clock)).toEqual([
     "半夜十二点", "凌晨两点", "早上十点", "中午十二点", "下午两点", "晚上八点", "晚上十一点",
   ]);
+});
+test("daily badge compares the whole report at its Shanghai cutoff", () => {
+  const badge = (previous: number, isToday = true) => comparisonBadge(
+    day({ "09": { codex: 3e8, cursor: 1.28e8 } }, { previous, isToday, asOf: Date.parse("2026-12-30T06:43:00Z") }),
+  );
+  expect(badge(5.28e8)).toEqual({
+    prefix: "比昨天此刻 ", value: "↓19%", direction: "down",
+    detail: "昨天 14:43　约 5.28亿 Tokens\n今天 14:43　4.28亿 Tokens\n比昨天少用了 约 1.00亿 Tokens",
+  });
+  expect(badge(1e8)?.value).toBe("4.3 倍");
+  expect(badge(1e8)?.direction).toBe("up");
+  expect(badge(4.28e8)?.direction).toBe("flat");
+  expect(badge(0)).toBeUndefined();
+  expect(badge(3e8, false)?.detail).toContain("比前一天多用了 1.28亿 Tokens");
 });
 test("comparison label", () => {
   const r = (previous: number, isToday = true) =>

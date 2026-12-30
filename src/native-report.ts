@@ -1,6 +1,6 @@
 import { phase } from "../desktop/src/phase";
 import { overview } from "../desktop/src/overview";
-import { compare, createConversation } from "../desktop/src/meal";
+import { compare, comparisonBadge, createConversation } from "../desktop/src/meal";
 import { rank, rotate, title, type Sample } from "../desktop/src/slogan";
 import { slots, type Report } from "../desktop/src/model";
 import { tokens, usd } from "./usage-format";
@@ -34,6 +34,7 @@ export function nativeReport(input: unknown, live: Sample & {
   const from = date(r.from);
   const periodTitle = r.period === "week" ? from + " 至 " + date(r.to - 1) : from.slice(0, r.period === "month" ? 7 : r.period === "year" ? 4 : 10);
   return {
+    badge: comparisonBadge(r),
     phase: r.period === "day" ? phase(r,now) : undefined,
     daily: r.period === "day" ? overview(r,ids,now) : undefined,
     state: JSON.stringify({ conversation, rotation: next }), titles: [title("dynamic", next.line), title("fixed"), title("off")],

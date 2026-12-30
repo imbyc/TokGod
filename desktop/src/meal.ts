@@ -1,6 +1,6 @@
 import { growthFor } from "./phase";
 import copy from "./meals.zh-CN.json";
-import type { Report } from "./model";
+import { tokens, type Report } from "./model";
 export type Kind = keyof typeof copy;
 type Vars = Partial<Record<"day" | "top" | "second" | "guest" | "time", string>>;
 
@@ -124,6 +124,31 @@ export function compare(r: Report) {
   if (ratio >= 2) return `${base}的 ${ratio.toFixed(1)} 倍`;
   const pct = Math.round((ratio - 1) * 100);
   return pct ? `比${base} ${pct > 0 ? "↑" : "↓"}${Math.abs(pct)}%` : `和${base}持平`;
+}
+
+/** Keep the tooltip tied to the report cutoff, not the time of hover. */
+export function comparisonBadge(r: Report) {
+  const c = r.context;
+  if (!c || !c.previous || !r.totals.total) return;
+  const delta = r.totals.total - c.previous;
+  const label = compare(r);
+  const split = label.search(/(?:↑|↓|[0-9])/);
+  const time = c.isToday && c.asOf != null
+    ? new Date(c.asOf + 8 * 3600000).toISOString().slice(11, 16)
+    : "";
+  const base = c.isToday ? "昨天" : "前一天";
+  const approx = c.isToday ? "约 " : "";
+  const detail = [
+    `${base} ${time}　${approx}${tokens(c.previous)} Tokens`,
+    `${c.isToday ? "今天" : "当天"} ${time}　${tokens(r.totals.total)} Tokens`,
+    delta ? `比${base}${delta > 0 ? "多" : "少"}用了 ${approx}${tokens(Math.abs(delta))} Tokens` : `和${base}持平`,
+  ].join("\n");
+  return {
+    prefix: split < 0 ? label : label.slice(0, split),
+    value: split < 0 ? "" : label.slice(split),
+    direction: split < 0 ? "flat" : delta > 0 ? "up" : "down",
+    detail,
+  };
 }
 
 const minute = 60_000;
