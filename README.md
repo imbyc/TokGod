@@ -5,7 +5,7 @@
 <h1 align="center">蹬糕 TokGod</h1>
 <p align="center"><strong>烧 Token，不烧心。</strong></p>
 <p align="center">你负责蹬，蹬出来的是糕，糕归青蛙吃。<br />顺便帮你看清 AI 编程的用量和花销。</p>
-<p align="center">Codex · Claude Code · Cursor<br />macOS / Windows 桌面应用 · 本地统计 · 免费开源</p>
+<p align="center">Codex · Claude Code · Cursor · Antigravity<br />macOS / Windows 桌面应用 · 本地统计 · 免费开源</p>
 
 <p align="center">
   <a href="https://github.com/imbyc/TokGod/releases/latest/download/TokGod-macOS-arm64.zip">下载 Mac 版</a> ·
@@ -37,11 +37,11 @@
 | 你想知道 | 打开蹬糕看 |
 | --- | --- |
 | 今天又烧了多少？ | Token 总量和预估费用，菜单栏 / 托盘也能查看今日用量。 |
-| 谁最能吃？ | Codex、Claude、Cursor 分开统计，对比各自用量与费用。 |
+| 谁最能吃？ | Codex、Claude、Cursor、Antigravity 分开统计，对比各自用量与费用。 |
 | 什么时候烧得最快？ | 日、周、月、年、全部五种视图；图表和表格随时切换。 |
 | 哪个模型用得最多？ | 展开模型明细，查看输入、输出、缓存读写与费用。 |
 
-**费用用来了解消耗，不代替官方账单。** Codex、Claude 按模型价格估算；Cursor 优先使用服务端返回的扣费。套餐、优惠和计费规则可能让账单与这里不同。[了解统计方式](docs/data-and-privacy.md)
+**费用用来了解消耗，不代替官方账单。** Codex、Claude、Antigravity 有匹配价格时按模型估算；Cursor 优先使用服务端返回的扣费。套餐、优惠和计费规则可能让账单与这里不同。[了解统计方式](docs/data-and-privacy.md)
 
 ## 统计可以认真，青蛙可以不太正经
 
@@ -106,7 +106,7 @@
 
 安装后：
 
-1. **像平时一样使用 Codex 或 Claude Code。** TokGod 自动扫描本机已有的用量记录，无需申请新的 API Key。
+1. **像平时一样使用 Codex、Claude Code 或 Antigravity。** TokGod 自动扫描本机已有的用量记录，无需申请新的 API Key。
 2. **打开蹬糕看概览。** 选日期、看趋势，也可以关掉窗口，让它留在菜单栏 / 托盘。
 3. **用 Cursor？单独开启。** Cursor 默认关闭，需要在本机配置中主动启用，并保持 Cursor 客户端已登录。[开启方法](docs/getting-started.md#开启-cursor-统计)
 
@@ -124,4 +124,4 @@
 
 [使用指南](docs/getting-started.md) · [开发与本地构建](docs/development.md) · [发布流程](docs/releases.md) · [更新记录](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md)
 
-代码采用 [MIT 许可证](LICENSE)。Codex、Claude、Cursor 的品牌图标仅用于标识来源，归各自权利人所有，详见 [第三方说明](THIRD_PARTY_NOTICES.md)。
+代码采用 [MIT 许可证](LICENSE)。Codex、Claude、Cursor、Antigravity 的品牌图标仅用于标识来源，归各自权利人所有，详见 [第三方说明](THIRD_PARTY_NOTICES.md)。

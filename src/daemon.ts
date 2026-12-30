@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
-import type { Config } from "./config.ts";
+import { loadConfig, type Config } from "./config.ts";
 import { setMeta } from "./db.ts";
-import { scanInWorker } from "./scan.ts";
+import { scan } from "./scan.ts";
 
 const log = (msg: string) => console.log(`${new Date().toISOString()} ${msg}`);
 
@@ -10,9 +10,9 @@ export async function runDaemon(db: Database, cfg: Config) {
   let lastPublish = 0;
   for (;;) {
     try {
-      const r = await scanInWorker();
+      const r = await scan(db, loadConfig());
       const errs = Object.entries(r.errors).map(([k, v]) => `${k}: ${v}`);
-      log(`scan ${r.ms}ms codex+${r.codex?.rows ?? 0} claude+${r.claude?.rows ?? 0} cursor+${r.cursor?.fetched ?? 0}${errs.length ? " ERR " + errs.join("; ") : ""}`);
+      log(`scan ${r.ms}ms codex+${r.codex?.rows ?? 0} claude+${r.claude?.rows ?? 0} antigravity+${r.antigravity?.rows ?? 0} cursor+${r.cursor?.fetched ?? 0}${errs.length ? " ERR " + errs.join("; ") : ""}`);
     } catch (e: any) {
       log(`scan failed: ${e?.message ?? e}`);
     }

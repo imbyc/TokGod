@@ -14,7 +14,7 @@ export function install(): string {
   const src = new URL("..", import.meta.url).pathname;
   const app = join(DATA_DIR, "app");
   rmSync(app, { recursive: true, force: true });
-  for (const d of ["src", "web", "data", "package.json"]) cpSync(join(src, d), join(app, d), { recursive: true });
+  for (const d of ["src", "data", "package.json"]) cpSync(join(src, d), join(app, d), { recursive: true });
   const cli = join(app, "src", "cli.ts");
   const plist = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

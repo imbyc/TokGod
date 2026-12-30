@@ -123,6 +123,7 @@ export function status(db: Database) {
     lastScan: JSON.parse(getMeta(db, "scan.last") ?? "null"),
     latest: {
       codex: latest("SELECT MAX(ts) t FROM usage WHERE source = 'codex'"),
+      antigravity: latest("SELECT MAX(ts) t FROM usage WHERE source = 'antigravity'"),
       claude: latest("SELECT MAX(ts) t FROM usage WHERE source = 'claude'"),
       cursor: latest(`SELECT MAX(ts) t FROM cursor_events WHERE ${CURSOR_MINE}`),
     },

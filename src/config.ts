@@ -17,6 +17,8 @@ export interface Config {
   claudeRoots: string[];
   /** Claude Desktop app-support dirs containing `local-agent-mode-sessions`. */
   coworkRoots: string[];
+  antigravityRoots: string[];
+  orcaAgyRoot: string;
   cursor: {
     enabled: boolean;
     stateDb: string;
@@ -26,7 +28,6 @@ export interface Config {
     /** Count every (non grok-bot) Cursor event before this day as yours. "" disables. */
     allMineBefore: string;
   };
-  server: { host: string; port: number };
   scanIntervalSec: number;
   github: {
     enabled: boolean;
@@ -50,6 +51,8 @@ export function defaultConfig(): Config {
       // as the cowork collector, so keeping both never double counts.
       join(HOME, ".tokentracker", "cowork-adapter", "claude", "projects"),
     ],
+    antigravityRoots: ["antigravity", "antigravity-cli", "antigravity-ide"].map(name => join(HOME, ".gemini", name, "brain")),
+    orcaAgyRoot: join(appSupport, "orca", "agy-sessions"),
     coworkRoots: [join(appSupport, "Claude"), join(appSupport, "Claude-3p")],
     cursor: {
       enabled: false,
@@ -58,7 +61,6 @@ export function defaultConfig(): Config {
       backfillFrom: "2025-06-01",
       allMineBefore: "",
     },
-    server: { host: "127.0.0.1", port: 7690 },
     scanIntervalSec: 300,
     github: { enabled: false, repo: "", branch: "main", intervalSec: 900 },
   };
@@ -72,7 +74,6 @@ export function loadConfig(): Config {
     ...base,
     ...user,
     cursor: { ...base.cursor, ...user.cursor },
-    server: { ...base.server, ...user.server },
     github: { ...base.github, ...user.github },
   };
 }

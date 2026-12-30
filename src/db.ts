@@ -3,7 +3,7 @@ import { DB_PATH, ensureDataDir } from "./config.ts";
 
 /** One model call. Token fields never overlap: total = input + cacheRead + cacheWrite + output. */
 export interface UsageRow {
-  source: "codex" | "claude" | "cursor";
+  source: "codex" | "claude" | "cursor" | "antigravity";
   key: string;
   ts: number;
   model: string;

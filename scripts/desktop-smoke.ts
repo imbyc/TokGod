@@ -31,14 +31,14 @@ try {
   const mac = process.platform === "darwin";
   const assets = resolve(mac ? "desktop/src-tauri/target/release/bundle/macos/TokGod.app/Contents/Resources/icons" : "desktop/dist/assets");
   const files = readdirSync(assets);
-  for (const id of ["codex", "claude", "cursor"]) {
+  for (const id of ["codex", "claude", "cursor", "antigravity"]) {
     const file = files.find(
       (name) => mac ? name === id + ".png" : name.startsWith(id + "-") && name.endsWith(".png"),
     );
     assert.ok(file, `Missing bundled ${id} icon`);
     assert.deepEqual(
       readFileSync(join(assets, file)),
-      readFileSync(join("web/icons", id + ".png")),
+      readFileSync(join("desktop/assets/icons", id + ".png")),
     );
   }
   for (const name of ["hungry", "eating", "full", "stuffed", "rest", "nap", "crown"]) {

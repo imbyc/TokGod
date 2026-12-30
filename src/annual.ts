@@ -6,6 +6,7 @@ const names: Record<string, string> = {
   codex: "Codex",
   claude: "Claude",
   cursor: "Cursor",
+  antigravity: "Antigravity",
   cowork: "Cowork",
 };
 

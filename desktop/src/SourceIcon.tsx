@@ -18,11 +18,12 @@ export function SourceIcons({ children }: { children: ReactNode }) {
   return <Icons.Provider value={images}>{children}</Icons.Provider>;
 }
 
-// Static URL literals let Vite fingerprint and embed the same PNGs as the web dashboard.
+// Static URL literals let Vite fingerprint and embed the same PNGs as the native Mac app.
 const bundled: Record<string, string> = {
-  codex: new URL("../../web/icons/codex.png", import.meta.url).href,
-  claude: new URL("../../web/icons/claude.png", import.meta.url).href,
-  cursor: new URL("../../web/icons/cursor.png", import.meta.url).href,
+  codex: new URL("../assets/icons/codex.png", import.meta.url).href,
+  claude: new URL("../assets/icons/claude.png", import.meta.url).href,
+  antigravity: new URL("../assets/icons/antigravity.png", import.meta.url).href,
+  cursor: new URL("../assets/icons/cursor.png", import.meta.url).href,
 };
 
 // Used for other sources and as a last resort if a bundled asset fails to decode.

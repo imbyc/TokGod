@@ -110,7 +110,7 @@ fn source_icons(app: tauri::AppHandle) -> std::collections::HashMap<String, Stri
         return icons;
     };
     let dir = home.join(".tokman").join("icons");
-    for name in ["codex", "claude", "cursor", "grok"] {
+    for name in ["codex", "claude", "cursor", "antigravity", "grok"] {
         let path = dir.join(format!("{name}.png"));
         let Ok(meta) = path.symlink_metadata() else {
             continue;

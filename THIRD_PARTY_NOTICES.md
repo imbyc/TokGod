@@ -15,13 +15,14 @@ No TokenTracker source code is included; only price data. Record-key formats for
 
 ## Artwork and trademarks
 
-The desktop and web dashboards include the following 128 × 128 PNGs, originally extracted from the respective installed macOS applications. They identify usage sources only.
+The macOS and Windows dashboards include the following 128 × 128 PNGs, originally extracted from the respective installed macOS applications. They identify usage sources only.
 
 | Asset | Product | Brand owner | Reference |
 | --- | --- | --- | --- |
-| `web/icons/codex.png` | Codex | OpenAI | https://openai.com/brand/ |
-| `web/icons/claude.png` | Claude | Anthropic | https://www.anthropic.com/ |
-| `web/icons/cursor.png` | Cursor | Cursor / Anysphere | https://cursor.com/brand |
+| `desktop/assets/icons/codex.png` | Codex | OpenAI | https://openai.com/brand/ |
+| `desktop/assets/icons/claude.png` | Claude | Anthropic | https://www.anthropic.com/ |
+| `desktop/assets/icons/antigravity.png` | Antigravity | Google | https://antigravity.google/ |
+| `desktop/assets/icons/cursor.png` | Cursor | Cursor / Anysphere | https://cursor.com/brand |
 
 These third-party icons and marks are excluded from the project's MIT license. Their respective owners retain their rights. TokGod is independent and is not affiliated with or endorsed by the providers. This notice does not grant permission to redistribute the artwork; separate redistribution permissions have not been verified.
 

@@ -15,7 +15,7 @@ bash macos/build.sh   # Apple Silicon；用 Swift 编译原生窗口，Rust 编�
 
 公开仓库：[imbyc/TokGod](https://github.com/imbyc/TokGod)。Actions 在普通 push、PR 和手动触发时检查与构建；只改 Markdown 或 `docs/` 时跳过。只有推送匹配源码版本的 `v0.3.x` 标签才会发布 Release。用户安装包统一从 GitHub Releases 下载；Actions 产物用于开发验证。发布步骤、签名和构建产物说明见 [发布流程](releases.md)。
 
-数据目录、应用标识和后台任务名沿用早期的 `tokman`，避免已有统计断档。Mac 旧版用户保留 `~/.tokman`。若原 LaunchAgent 仍在运行，新版仅读取数据库并将手动刷新交给旧任务；没有旧任务时由桌面版负责扫描和按配置同步。Windows 在用户主目录下使用 `.tokman`，应用数据路径取自 `%APPDATA%`。CLI 的 launchd 安装命令仅限 Mac。
+数据目录、应用标识和后台任务名沿用早期的 `tokman`，避免已有统计断档。Mac 旧版用户保留 `~/.tokman`。若原 LaunchAgent 仍在运行，定时扫描与同步由该任务负责，桌面手动刷新直接调用本地引擎。没有旧任务时由桌面版负责扫描和按配置同步。更新已安装的后台副本需重新运行 `bun src/cli.ts install`。Windows 在用户主目录下使用 `.tokman`，应用数据路径取自 `%APPDATA%`。CLI 的 launchd 安装命令仅限 Mac。
 
 默认关闭 Cursor 账号访问和 GitHub 同步，目标留空；可参考 `config.example.json`。默认不认领无法对应本机会话的历史用量。仅确认早期账号独用时，用户可将 `cursor.allMineBefore` 设为 `YYYY-MM-DD`，将该日北京时间零点以前的非机器人用量归入本人。改回空字符串可关闭，重启负责采集的进程并扫描后生效。品牌图标仅用于标识统计来源。详见 [第三方说明](../THIRD_PARTY_NOTICES.md)。
 
@@ -33,8 +33,7 @@ bun install
 bun src/cli.ts import-legacy      # 一次性
 bun src/cli.ts scan
 bun src/cli.ts today
-bun src/cli.ts serve              # http://127.0.0.1:7690
-bun src/cli.ts install            # launchd 常驻：每 5 分钟扫描 + 仪表盘 + （可选）GitHub 同步
+bun src/cli.ts install            # launchd 常驻：每 5 分钟扫描 + （可选）GitHub 同步
 ```
 
 配置文件 `~/.tokman/config.json`（只写需要改的字段），例如开启 GitHub 同步：

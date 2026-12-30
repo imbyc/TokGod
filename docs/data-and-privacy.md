@@ -5,9 +5,16 @@
 | Codex | `<CODEX_HOME>/sessions`、`archived_sessions`（含 `.jsonl.zst`） | `token_usage_record.response_id`；旧版日志用 时间戳+累计总数 |
 | Claude Code | `~/.claude/projects/**.jsonl` | `message.id` |
 | Claude Cowork | `~/Library/Application Support/Claude*/local-agent-mode-sessions/**/usage-ledger/*.ndjson` | 与旧 TokenTracker adapter 相同的记录 ID |
+| Antigravity | 桌面版、CLI、IDE 和 Orca 的本地会话日志（见下） | 会话目录名 + `step_index` |
 | Cursor | 服务器用量明细 `DashboardService/GetFilteredUsageEvents`（用本机 Cursor 登录凭据） | `usageEventId` |
 
 Cursor 统计需要用户自行在 `~/.tokman/config.json` 中设置 `"cursor": { "enabled": true }`，并在 Cursor 客户端登录。会使用该客户端现有身份访问 Cursor 的用量接口，不会把登录凭据提交到本项目仓库。Cursor 用量数字来自服务器；本机只提供会话 ID 清单（`acp-sessions/`、`chats/`、`projects/*/agent-transcripts/`、`state.vscdb` 的 `composerHeaders`），只统计会话 ID 在清单里的记录。共享账号上别人的用量和 `grok-bot-*` 不计入，仪表盘会单独显示被排除的量。
+
+## Antigravity（反重力）
+
+默认读取 `~/.gemini/{antigravity,antigravity-cli,antigravity-ide}/brain/`，以及 macOS `~/Library/Application Support/orca/agy-sessions/*/brain/`、Windows `%APPDATA%/orca/agy-sessions/*/brain/`。自定义配置 `antigravityRoots` 为 brain 目录数组，`orcaAgyRoot` 为包含各聊天目录的根路径。
+
+每个会话只读 `.system_generated/logs/transcript.jsonl`，该文件不存在时读取 `transcript_full.jsonl`。首次扫描回补现存记录，之后只复查变动文件。只统计完成且有时间、步骤编号和非零 Token 的记录，输入、缓存读写和输出分别累计。已入库记录在原文件删除后仍保留。只有数据库、没有可读日志的会话，以及采集前已删除的历史无法回补。不会根据额度或聊天字数估算用量。
 
 ## 口径
 
@@ -32,9 +39,9 @@ Cursor 统计需要用户自行在 `~/.tokman/config.json` 中设置 `"cursor": 
 
 ### 来源图标
 
-macOS、Windows 桌面版和网页仪表盘共用 `web/icons/` 里的 Codex、Claude、Cursor 图标，首次启动即可离线显示。图标不属于本项目的 MIT 授权范围，见 [第三方说明](../THIRD_PARTY_NOTICES.md)。
+macOS 和 Windows 桌面版共用 `desktop/assets/icons/` 里的 Codex、Claude、Cursor、Antigravity 图标，首次启动即可离线显示。图标不属于本项目的 MIT 授权范围，见 [第三方说明](../THIRD_PARTY_NOTICES.md)。
 
-可选：在用户主目录的 `.tokman/icons/` 放入 `codex.png`、`claude.png`、`cursor.png` 或 `grok.png`（每张最多 512 KiB），重启桌面应用即可覆盖默认图标。个人覆盖文件不会参与打包或同步。缺少或无法加载时优先使用内置品牌图标，再回退到通用图形。
+可选：在用户主目录的 `.tokman/icons/` 放入 `codex.png`、`claude.png`、`cursor.png`、`antigravity.png` 或 `grok.png`（每张最多 512 KiB），重启桌面应用即可覆盖默认图标。个人覆盖文件不会参与打包或同步。缺少或无法加载时优先使用内置品牌图标，再回退到通用图形。
 
 ### 桌面天气背景
 

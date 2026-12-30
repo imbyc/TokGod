@@ -75,21 +75,10 @@ async function run() {
     return cmd === "report" ? view : { report: view, live: summary(now, data) };
   }
   if (cmd === "scan" || cmd === "tick") {
-    if (external) {
-      if (cmd === "scan") {
-        const response = await fetch(
-          `http://127.0.0.1:${cfg.server.port}/api/scan`,
-          {
-            method: "POST",
-            redirect: "error",
-            signal: AbortSignal.timeout(300000),
-          },
-        );
-        if (!response.ok) throw Error("旧后台刷新失败");
-      }
-      return { external, tray: tray() };
-    }
+    // launchd owns scheduled scans and publishing. Manual refresh runs locally.
+    if (external && cmd === "tick") return { external, tray: tray() };
     const result = await scan(db, cfg, { forceCursor: cmd === "scan" });
+    if (external) return { ...result, external, tray: tray() };
     const last = JSON.parse(getMeta(db, "publish.last") ?? "null");
     if (
       cfg.github.enabled &&

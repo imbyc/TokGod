@@ -37,6 +37,7 @@ export async function readNewLines<S>(
   path: string,
   initialState: () => S,
   onLine: (obj: any, state: S) => void,
+  options: { rereadOnChange?: boolean } = {},
 ): Promise<{ lines: number; skipped: boolean; commit: () => void }> {
   let st;
   try {
@@ -51,7 +52,7 @@ export async function readNewLines<S>(
 
   let offset = prev?.offset ?? 0;
   let state: S = prev?.state ?? initialState();
-  if (offset > size) {
+  if (options.rereadOnChange || offset > size) {
     // Rewritten or truncated: start over. Inserts are idempotent.
     offset = 0;
     state = initialState();

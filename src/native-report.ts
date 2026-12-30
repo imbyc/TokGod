@@ -19,7 +19,7 @@ export function nativeReport(input: unknown, live: Sample & {
   const ids = [...new Set(["codex", "claude", "cursor", ...r.bySource.map(s => s.source)])];
   const sources = ids.map(id => {
     const s = r.bySource.find(s => s.source === id);
-    return { id, count: tokens(s?.total ?? 0), cost: usd(s?.cost ?? 0), ratio: (s?.total ?? 0) / (r.totals.total || 1) };
+    return { id, count: tokens(s?.total ?? 0), cost: s?.unpriced && !s.cost ? "无价格" : usd(s?.cost ?? 0), ratio: (s?.total ?? 0) / (r.totals.total || 1) };
   });
   const bars = slots(r).map(s => {
     const values = ids.map(s.value);

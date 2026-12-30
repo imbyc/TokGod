@@ -204,6 +204,7 @@ test("local rollup is readable while Cursor is still waiting on the network", as
   db.run("INSERT INTO usage(source,key,ts,model,input,cache_read,cache_write,output,reasoning) VALUES ('codex','local',?,'test-model',50,0,0,0,0)", [now]);
   const cfg = defaultConfig();
   cfg.codexRoots = []; cfg.claudeRoots = []; cfg.coworkRoots = [];
+  cfg.antigravityRoots = []; cfg.orcaAgyRoot = join(opts.home, "agy-sessions");
   cfg.cursor = { ...cfg.cursor, ...opts, enabled: true };
   let finish!: (response: Response) => void;
   let reached!: () => void;

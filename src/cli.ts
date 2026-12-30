@@ -12,7 +12,7 @@ const fmt = (n: number) =>
 const usd = (n: number) => `$${n.toFixed(2)}`;
 const time = (ts: number | null) => (ts ? new Date(ts).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false }) : "—");
 
-const HELP = `tokgod — 本机 AI 编程用量统计（Codex / Claude / Cursor）
+const HELP = `tokgod — 本机 AI 编程用量统计（Codex / Claude / Cursor / Antigravity）
 
 用法：
   tokgod scan [--no-cursor]       扫描本地日志并拉取 Cursor 用量
@@ -20,8 +20,7 @@ const HELP = `tokgod — 本机 AI 编程用量统计（Codex / Claude / Cursor�
   tokgod today                    今日用量
   tokgod report <day|week|month|year|all> [YYYY-MM-DD] [--json]
   tokgod status                   各来源最近一条数据时间与上次扫描结果
-  tokgod serve                    只启动本地仪表盘
-  tokgod daemon                   定时扫描 + 仪表盘 + GitHub 同步（launchd 使用）
+  tokgod daemon                   定时扫描 + 可选 GitHub 同步（launchd 使用）
   tokgod publish [--dry-run DIR]  同步到 GitHub 主页仓库
   tokgod install | uninstall      安装 / 移除 launchd 后台任务
 `;
@@ -82,14 +81,9 @@ async function main() {
       if (s.lastPublish) console.log(`上次 GitHub 同步：${time(s.lastPublish.at)} ${s.lastPublish.result ?? ""}`);
       break;
     }
-    case "serve":
     case "daemon": {
-      const { startServer } = await import("./server.ts");
-      startServer(db, cfg);
-      if (cmd === "daemon") {
-        const { runDaemon } = await import("./daemon.ts");
-        await runDaemon(db, cfg);
-      }
+      const { runDaemon } = await import("./daemon.ts");
+      await runDaemon(db, cfg);
       break;
     }
     case "publish": {

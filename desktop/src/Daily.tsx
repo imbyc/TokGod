@@ -61,6 +61,10 @@ export function Daily({
     setSheet("receipt");
   }, [p.date, p.today, p.receipt?.date]);
   const source = ids.includes(filter) ? filter : "";
+  const toolCost = (id: string) => {
+    const usage = r.bySource.find(s => s.source === id);
+    return usage?.unpriced && !usage.cost ? "无价格" : usd(usage?.cost ?? 0);
+  };
   const board = d.boards.find(
     (b) => b.source === source && b.output === output,
   )!;
@@ -178,9 +182,7 @@ export function Daily({
               <div
                 className="toolLine"
                 key={t.id}
-                title={usd(
-                  r.bySource.find((s) => s.source === t.id)?.cost ?? 0,
-                )}
+                title={toolCost(t.id)}
               >
                 <b>
                   <SourceIcon id={t.id} />

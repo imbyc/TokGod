@@ -24,6 +24,7 @@ export interface Usage {
   source: string;
   total: number;
   cost: number;
+  unpriced?: number;
 }
 export interface Row extends Usage {
   model: string;

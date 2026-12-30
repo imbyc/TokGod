@@ -22,7 +22,7 @@ extension Color {
 }
 func seriesColor(_ id: String) -> Color {
   Color(
-    hex: ["codex": 0x7d9afb, "claude": 0xf69665, "cursor": 0x3bc5a0, "grok": 0xce8ceb][id]
+    hex: ["codex": 0x7d9afb, "claude": 0xf69665, "cursor": 0x3bc5a0, "antigravity": 0xb085ef, "grok": 0xce8ceb][id]
       ?? 0xb1bad0)
 }
 extension View {
@@ -39,7 +39,7 @@ extension View {
 }
 let logos: [String: NSImage] = {
   var result: [String: NSImage] = [:]
-  for id in ["codex", "claude", "cursor", "grok"] {
+  for id in ["codex", "claude", "cursor", "antigravity", "grok"] {
     let custom = home.appendingPathComponent(".tokman/icons/\(id).png")
     if let info = try? custom.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]),
       info.isRegularFile == true,
@@ -434,10 +434,10 @@ struct Metrics: View {
         maxWidth: 390, maxHeight: .infinity, alignment: .leading
       )
       .foregroundColor(.white).background(Polka()).environment(\.colorScheme, .dark)
-      VStack(spacing: 32) {
+      VStack(spacing: r.sources.count > 3 ? 18 : 32) {
         ForEach(r.sources, id: \.id) { s in
           HStack(spacing: 12) {
-            Logo(id: s.id, size: 22).frame(width: 87, alignment: .leading)
+            Logo(id: s.id, size: 22).frame(width: r.sources.count > 3 ? 116 : 87, alignment: .leading)
             GeometryReader { g in
               ZStack(alignment: .leading) {
                 Capsule().fill(Color.line)

@@ -44,7 +44,7 @@ export const percent = (ratio: number) =>
 export function toolName(id: string) {
   return (
     (
-      { codex: "Codex", claude: "Claude Code", cursor: "Cursor" } as Record<
+      { codex: "Codex", claude: "Claude Code", cursor: "Cursor", antigravity: "Antigravity" } as Record<
         string,
         string
       >

@@ -1,4 +1,5 @@
 import type { Database } from "bun:sqlite";
+import { collectAntigravity } from "./collectors/antigravity.ts";
 import { collectClaude, collectCowork } from "./collectors/claude.ts";
 import { collectCodex } from "./collectors/codex.ts";
 import { collectCursor } from "./collectors/cursor.ts";
@@ -9,6 +10,7 @@ import { rebuildRollup } from "./rollup.ts";
 export interface ScanResult {
   at: number;
   ms: number;
+  antigravity?: { files: number; rows: number };
   codex?: { files: number; rows: number };
   claude?: { files: number; rows: number };
   cowork?: { rows: number };
@@ -36,6 +38,7 @@ export function scan(db: Database, cfg: Config, opts: { cursor?: boolean; forceC
     await step("codex", () => collectCodex(db, cfg.codexRoots));
     await step("claude", () => collectClaude(db, cfg.claudeRoots));
     await step("cowork", () => collectCowork(db, cfg.coworkRoots));
+    await step("antigravity", () => collectAntigravity(db, cfg.antigravityRoots, cfg.orcaAgyRoot));
     // Publish local results before waiting on the remote Cursor connection.
     rebuildRollup(db);
     setMeta(db, "cursor.enabled", String(cfg.cursor.enabled));
@@ -50,30 +53,4 @@ export function scan(db: Database, cfg: Config, opts: { cursor?: boolean; forceC
     running = null;
   });
   return running;
-}
-
-let workerRun: Promise<ScanResult> | null = null;
-
-/**
- * Run a scan on a worker thread with its own DB connection, so the dashboard
- * stays responsive while large files and SQLite databases are read.
- */
-export function scanInWorker(opts: { cursor?: boolean; forceCursor?: boolean } = {}): Promise<ScanResult> {
-  if (workerRun) return workerRun;
-  workerRun = new Promise<ScanResult>((resolve, reject) => {
-    const w = new Worker(new URL("./scan-worker.ts", import.meta.url).href);
-    w.onmessage = (e) => {
-      w.terminate();
-      if (e.data?.error) reject(new Error(e.data.error));
-      else resolve(e.data);
-    };
-    w.onerror = (e) => {
-      w.terminate();
-      reject(new Error(e.message));
-    };
-    w.postMessage(opts);
-  }).finally(() => {
-    workerRun = null;
-  });
-  return workerRun;
 }

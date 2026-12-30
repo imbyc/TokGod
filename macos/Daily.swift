@@ -318,7 +318,7 @@ struct DailyView: View {
           if let icon = logos[t.id] {
             Image(nsImage: icon).resizable().frame(width: 17, height: 17).cornerRadius(4)
           }
-          Text(t.name).bold().frame(width: 76, alignment: .leading)
+          Text(t.name).bold().lineLimit(1).minimumScaleFactor(0.85).frame(width: 80, alignment: .leading)
           Rail(ratio: t.ratio, color: seriesColor(t.id))
           Text(t.count).bold().frame(width: 60, alignment: .trailing)
           Text(t.share).foregroundColor(.muted).frame(width: 44, alignment: .trailing)

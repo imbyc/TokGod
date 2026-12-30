@@ -27,6 +27,7 @@ const colors: Record<string, string> = {
   codex: "#7d9afb",
   claude: "#f69665",
   cursor: "#3bc5a0",
+  antigravity: "#b085ef",
   grok: "#ce8ceb",
 };
 const color = (s: string) => colors[s] ?? "#999";
@@ -234,7 +235,7 @@ function Dashboard({
                     </small>
                   </div>
                   <strong title={n.toLocaleString()}>{tokens(n)}</strong>
-                  <span>{usd(usage?.cost ?? 0)}</span>
+                  <span>{usage?.unpriced && !usage.cost ? "无价格" : usd(usage?.cost ?? 0)}</span>
                   <div className="rail">
                     <div style={{ width: pct + "%", background: color(id) }} />
                   </div>
