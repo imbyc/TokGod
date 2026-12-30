@@ -45,7 +45,7 @@ async function main() {
   const db = openDb();
   switch (cmd) {
     case "scan": {
-      const r = await scan(db, cfg, { cursor: !args.includes("--no-cursor") });
+      const r = await scan(db, cfg, { cursor: !args.includes("--no-cursor"), forceCursor: true });
       console.log(JSON.stringify(r, null, 2));
       if (Object.keys(r.errors).length) process.exitCode = 1;
       break;

@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
-import { CURSOR_MINE } from "./collectors/cursor.ts";
+import { CURSOR_MINE, readCursorSync } from "./collectors/cursor.ts";
+import { cursorNotice } from "./cursor-status.ts";
 import { getMeta } from "./db.ts";
 import { estimateCost } from "./pricing.ts";
 
@@ -128,6 +129,8 @@ export function status(db: Database) {
     cursor: {
       coverageStart: Number(getMeta(db, "cursor.coverageStart") ?? 0) || null,
       lastOk: Number(getMeta(db, "cursor.lastOk") ?? 0) || null,
+      sync: readCursorSync(db),
+      lastFailure: JSON.parse(getMeta(db, "cursor.lastFailure") ?? "null"),
       localIds: (db.query("SELECT COUNT(*) n FROM cursor_local_ids").get() as any).n,
     },
     legacyImportedAt: getMeta(db, "legacy.importedAt"),
@@ -161,6 +164,7 @@ export function live(db: Database, now = Date.now(), day?: ReturnType<typeof rep
     lastHourTokens: lastHourTokens(db, now),
     lastScanAt: s.lastScan?.at ?? null,
     errors: s.lastScan?.errors ?? {},
+    cursorSync: cursorNotice(s.cursor.sync, now),
     latest: s.latest,
   };
 }

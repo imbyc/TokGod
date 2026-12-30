@@ -4,10 +4,10 @@
 
 ## 日常和手动构建
 
-`Checks and desktop builds` 在 push、发往 main 的 PR 和 workflow_dispatch 时执行：
+`Checks and desktop builds` 在 push、发往 main 的 PR 和 workflow_dispatch 时执行。只改 Markdown 或 `docs/` 的 push / PR 会跳过，避免占用稀缺的 macOS runner；需要完整构建时用 workflow_dispatch。
 
 1. 检查源码清单、版本、TypeScript 和自动测试。
-2. 在固定的 macos-15 ARM64 runner 和 Windows x64 上编译本地统计引擎与桌面程序。
+2. 在固定的 macos-15 ARM64 runner 和 Windows x64 上编译本地统计引擎与桌面程序。Windows 会缓存 Cargo 依赖，避免每次从零编译 Tauri。
 3. 用模拟日志在隔离目录运行实际打包引擎，验证扫描、去重和五种日期范围；Windows 还会检查真实桌面进程、窗口和首次扫描。
 4. 打包到 `artifacts/`，生成 SHA-256 校验值并上传 Actions 产物，保留 14 天。
 

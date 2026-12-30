@@ -117,6 +117,8 @@ try {
     assert.equal(view.live.lastHourTokens, 150);
     assert.equal(view.live.cost, run("live").cost);
   }
+  const year = today.slice(0,4);
+  assert.equal(run("annual",year).total,run("report","year",today).totals.total);
   if (mac) {
     const contents = resolve(assets, "../..");
     const tabs = JSON.parse(readFileSync(join(contents,"Resources/phrases.json"),"utf8"));
@@ -125,6 +127,8 @@ try {
     assert.equal(deps.exitCode, 0);
     assert.match(deps.stdout.toString(), /AppKit.framework/);
     assert.doesNotMatch(deps.stdout.toString(), /WebKit.framework/);
+    assert.ok(readFileSync(join(contents, "Resources/annual.html"), "utf8").includes("startAnnual"));
+    assert.equal(Bun.spawnSync(["otool", "-L", join(contents, "MacOS/tokgod-dashboard")]).exitCode, 0);
     let state = "{}";
     for (const period of ["day", "week", "month", "year", "all"]) {
       const native = run("native", period, today, state);

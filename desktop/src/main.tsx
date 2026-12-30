@@ -323,7 +323,7 @@ function App() {
   const current = date || today();
   const status = scanStatus(
     live?.lastScanAt,
-    Boolean(error || (live && Object.keys(live.errors).length)),
+    Boolean(error || live?.cursorSync || (live && Object.keys(live.errors).length)),
     Date.now(),
   );
   useEffect(() => {
@@ -424,7 +424,7 @@ function App() {
             近一小时　<b>{tokens(live.lastHourTokens)}</b>
           </small>
         )}
-        <small className={status}>
+        <small className={status} title={live?.cursorSync?.message}>
           {live?.lastScanAt
             ? (status === "stale" ? "更新延迟 · " : "扫描于 ") +
               new Date(live.lastScanAt).toLocaleTimeString("zh-CN", {
@@ -461,6 +461,12 @@ function App() {
                   </button>
                 ))}
               </div>
+              {(period === "year" || period === "day") && (
+                <button style={{ background: "#ffdf91", color: "#482c09", fontWeight: 700 }}
+                  onClick={() => void import("./year/windows").then(({ openAnnual }) => openAnnual(Number(current.slice(0, 4)), pet))}>
+                  ✦ 年度蹬报
+                </button>
+              )}
               {period !== "all" && (
                 <div className="date">
                   <button
@@ -493,11 +499,12 @@ function App() {
             </div>
             {error && <p className="warning">{error}</p>}
             {live &&
-              Object.entries(live.errors).map(([key, v]) => (
+              Object.entries(live.errors).filter(([key]) => key !== "cursor" || !live.cursorSync).map(([key, v]) => (
                 <p className="warning" key={key}>
                   {key}：{v}
                 </p>
               ))}
+            {live?.cursorSync?.prominent && <p className="warning">{live.cursorSync.message}</p>}
             {r ? (
               <Dashboard r={r} pet={pet} comment={comment} visit={(target) => {
                 range("day");

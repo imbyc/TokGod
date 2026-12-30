@@ -61,7 +61,7 @@ final class WindowLink {
     let p = Process()
     let input = Pipe()
     let result = Pipe()
-    p.executableURL = bundle.executableURL
+    p.executableURL = binaries.appendingPathComponent("tokgod-dashboard")
     p.arguments = ["--dashboard-window", page]
     p.standardInput = input
     p.standardOutput = result

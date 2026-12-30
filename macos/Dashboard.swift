@@ -166,6 +166,7 @@ struct Dashboard: View {
   @State private var receipt: PhaseReceiptPresentation?
   @State private var yesterdayFrom: String?
   @State private var guide: Phase?
+  @State private var annualYear: String?
   private func openRecord(_ phase: Phase) {
     guide = nil
     guard let key = phase.replayDate else { return }
@@ -184,7 +185,7 @@ struct Dashboard: View {
     return PhaseReceiptPresentation(receipt: value, day: phase.date)
   }
   private func presentReceipt(automatically: Bool) {
-    guard guide == nil, receipt == nil, let candidate = receiptCandidate else { return }
+    guard annualYear == nil, guide == nil, receipt == nil, let candidate = receiptCandidate else { return }
     if automatically && defaults.string(forKey: receiptSeenKey) == candidate.day { return }
     defaults.set(candidate.day, forKey: receiptSeenKey)
     receipt = candidate
@@ -209,6 +210,9 @@ struct Dashboard: View {
             if !app.error.isEmpty { Text(app.error).foregroundColor(.orange) }
             if let r = app.report {
               ForEach(r.errors, id: \.self) { Text($0).foregroundColor(.orange) }
+              if let notice = r.syncNotice, notice.prominent {
+                Text(notice.message).foregroundColor(.orange).frame(maxWidth: .infinity, alignment: .leading)
+              }
               if let daily = r.daily {
                 DailyView(r: r, data: daily, pet: app.pet) { guide = r.phase }
               } else {
@@ -232,7 +236,16 @@ struct Dashboard: View {
           PhaseGuide(phase: phase, close: { guide = nil }, replay: { openRecord(phase) })
         }
       }
-      .onChange(of: app.settings) { _ in guide = nil }
+      #if DASHBOARD
+      .accessibilityHidden(annualYear != nil)
+      .disabled(annualYear != nil)
+      .overlay {
+        if let year = annualYear {
+          AnnualView(year: year, pet: app.pet, close: { annualYear = nil })
+        }
+      }
+      #endif
+      .onChange(of: app.settings) { _ in guide = nil; annualYear = nil }
       .onChange(of: app.report?.phase?.date) { _ in guide = nil }
       .onAppear { presentReceipt(automatically: true) }
       .onChange(of: receiptCandidate?.id) { _ in presentReceipt(automatically: true) }
@@ -293,13 +306,16 @@ struct Dashboard: View {
           if let scan = r.scanned {
             let date = Date(timeIntervalSince1970: scan / 1000)
             let stale = Date().timeIntervalSince(date) > 600
-            let healthy = !stale && r.errors.isEmpty && app.error.isEmpty
-            Circle().fill(healthy ? Color(hex: 0x36c390) : .orange).frame(width: 7, height: 7)
-            Text(
-              (stale ? "更新延迟 · " : "扫描于 ")
-                + date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
-            )
-            .foregroundColor(stale ? .orange : .muted)
+            let healthy = !stale && r.errors.isEmpty && r.syncNotice == nil && app.error.isEmpty
+            HStack(spacing: 6) {
+              Circle().fill(healthy ? Color(hex: 0x36c390) : .orange).frame(width: 7, height: 7)
+              Text(
+                (stale ? "更新延迟 · " : "扫描于 ")
+                  + date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
+              ).foregroundColor(stale ? .orange : .muted)
+            }.help(r.syncNotice?.message ?? (healthy ? "各来源扫描正常" : "扫描尚未完成或数据更新延迟"))
+              .accessibilityElement(children: .combine)
+              .accessibilityValue(r.syncNotice?.message ?? "")
           } else {
             Text("等待扫描")
           }
@@ -327,6 +343,12 @@ struct Dashboard: View {
         }
       }.segments().fixedSize()
       Spacer()
+      if app.period == 3 || app.period == 0 {
+        Button { annualYear = String(dateKey(app.selected ?? Date()).prefix(4)) } label: {
+          Text("✦ 年度蹬报").font(.system(size: 12, weight: .bold)).foregroundColor(Color(hex: 0x482c09))
+            .padding(.horizontal, 9).frame(height: 30).background(Color(hex: 0xffdf91)).cornerRadius(8)
+        }
+      }
       if let phase = app.report?.phase, phase.replayDate != nil, !phase.king {
         Button {
           openRecord(phase)

@@ -78,6 +78,7 @@ export interface Live extends Sample {
   lastHourTokens: number;
   lastScanAt: number | null;
   errors: Record<string, string>;
+  cursorSync?: { message: string; prominent: boolean } | null;
   external: boolean;
   published: { result: string } | null;
 }

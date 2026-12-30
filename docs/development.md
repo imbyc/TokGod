@@ -13,7 +13,7 @@ bash macos/build.sh   # Apple Silicon；用 Swift 编译原生窗口，Rust 编�
 
 构建产物在 `desktop/src-tauri/target/release/bundle/`。运行 `bun scripts/package-desktop.ts` 可将双端产物统一放入 `artifacts/`，Mac 产物会先对引擎与应用进行 ad-hoc 签名并深度验证，再生成 ZIP。当前预览构建没有 Apple Developer ID 公证或 Windows Authenticode 签名；ad-hoc 签名不等于通过平台认证。
 
-公开仓库：[imbyc/TokGod](https://github.com/imbyc/TokGod)。Actions 在普通 push、PR 和手动触发时检查与构建；只有推送匹配源码版本的 `v0.3.x` 标签才会发布 Release。用户安装包统一从 GitHub Releases 下载；Actions 产物用于开发验证。发布步骤、签名和构建产物说明见 [发布流程](releases.md)。
+公开仓库：[imbyc/TokGod](https://github.com/imbyc/TokGod)。Actions 在普通 push、PR 和手动触发时检查与构建；只改 Markdown 或 `docs/` 时跳过。只有推送匹配源码版本的 `v0.3.x` 标签才会发布 Release。用户安装包统一从 GitHub Releases 下载；Actions 产物用于开发验证。发布步骤、签名和构建产物说明见 [发布流程](releases.md)。
 
 数据目录、应用标识和后台任务名沿用早期的 `tokman`，避免已有统计断档。Mac 旧版用户保留 `~/.tokman`。若原 LaunchAgent 仍在运行，新版仅读取数据库并将手动刷新交给旧任务；没有旧任务时由桌面版负责扫描和按配置同步。Windows 在用户主目录下使用 `.tokman`，应用数据路径取自 `%APPDATA%`。CLI 的 launchd 安装命令仅限 Mac。
 

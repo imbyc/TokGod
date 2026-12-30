@@ -4,11 +4,13 @@ import { compare, comparisonBadge, createConversation } from "../desktop/src/mea
 import { rank, rotate, title, type Sample } from "../desktop/src/slogan";
 import { slots, type Report } from "../desktop/src/model";
 import { tokens, usd } from "./usage-format";
+import type { cursorNotice } from "./cursor-status";
 
 // One short-lived statistics process per refresh. Only bounded conversation state
 // crosses calls; the native app never keeps a JS runtime or a report database open.
 export function nativeReport(input: unknown, live: Sample & {
   lastHourTokens: number; lastScanAt: number | null; errors: Record<string, string>;
+  cursorSync?: ReturnType<typeof cursorNotice>;
 }, now: number, previous = "{}", manual = false) {
   const r = input as Report;
   const { conversation = {}, rotation } = JSON.parse(previous);
@@ -40,7 +42,9 @@ export function nativeReport(input: unknown, live: Sample & {
     state: JSON.stringify({ conversation, rotation: next }), titles: [title("dynamic", next.line), title("fixed"), title("off")],
     comment, periodTitle, canAdvance: r.to <= now, rank: rank(r.totals.total, r.context?.record), comparison: r.context ? compare(r) : "",
     total: tokens(r.totals.total), exact: r.totals.total.toLocaleString("en-US"), cost: usd(r.totals.cost),
-    lastHour: tokens(live.lastHourTokens), scanned: live.lastScanAt, errors: Object.entries(live.errors).map(([k,v]) => `${k}: ${v}`),
+    lastHour: tokens(live.lastHourTokens), scanned: live.lastScanAt,
+    syncNotice: live.cursorSync ?? null,
+    errors: Object.entries(live.errors).filter(([k]) => k !== "cursor" || !live.cursorSync).map(([k,v]) => `${k}: ${v}`),
     sources, bars, ceiling, axis: [4,3,2,1,0].map(i => tokens(ceiling * i / 4)), peak: peak?.sum ? `${peak.label} · ${tokens(peak.sum)}` : "",
     models: r.byModel.map(m => [m.model, m.source, ...[m.input, m.cacheRead, m.cacheWrite, m.output, m.total].map(tokens), m.unpriced && !m.cost ? "无价格" : usd(m.cost)]),
     notes: [r.legacyTokens && `含历史导入 ${tokens(r.legacyTokens)} tokens`, r.totals.unpriced && `未定价 ${tokens(r.totals.unpriced)} tokens，不计入费用`, r.cursorExcluded.events && `排除未归属本机的 Cursor 用量 ${tokens(r.cursorExcluded.tokens)} tokens`].filter(Boolean),

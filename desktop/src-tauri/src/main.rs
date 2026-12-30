@@ -83,6 +83,12 @@ async fn weather(action: String, value: String) -> Result<Value, String> {
         .map_err(|e| e.to_string())?
 }
 #[tauri::command]
+async fn annual(year: u16) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || engine(&["annual", &year.to_string()]))
+        .await
+        .map_err(|e| e.to_string())?
+}
+#[tauri::command]
 async fn dashboard(
     window: tauri::WebviewWindow,
     period: String,
@@ -284,6 +290,7 @@ fn main() {
         .manage(State::default())
         .invoke_handler(tauri::generate_handler![
             dashboard,
+            annual,
             refresh,
             tray_pet,
             source_icons,

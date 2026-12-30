@@ -12,14 +12,14 @@ export interface ScanResult {
   codex?: { files: number; rows: number };
   claude?: { files: number; rows: number };
   cowork?: { rows: number };
-  cursor?: { localIds: number; fetched: number };
+  cursor?: { localIds: number; fetched: number; deferred?: boolean };
   errors: Record<string, string>;
 }
 
 let running: Promise<ScanResult> | null = null;
 
 /** Run every collector; one failing source never blocks the others. */
-export function scan(db: Database, cfg: Config, opts: { cursor?: boolean } = {}): Promise<ScanResult> {
+export function scan(db: Database, cfg: Config, opts: { cursor?: boolean; forceCursor?: boolean } = {}): Promise<ScanResult> {
   if (running) return running;
   running = (async () => {
     const at = Date.now();
@@ -36,8 +36,13 @@ export function scan(db: Database, cfg: Config, opts: { cursor?: boolean } = {})
     await step("codex", () => collectCodex(db, cfg.codexRoots));
     await step("claude", () => collectClaude(db, cfg.claudeRoots));
     await step("cowork", () => collectCowork(db, cfg.coworkRoots));
-    if (cfg.cursor.enabled && opts.cursor !== false) await step("cursor", () => collectCursor(db, cfg.cursor));
+    // Publish local results before waiting on the remote Cursor connection.
     rebuildRollup(db);
+    setMeta(db, "cursor.enabled", String(cfg.cursor.enabled));
+    if (cfg.cursor.enabled && opts.cursor !== false) {
+      await step("cursor", () => collectCursor(db, { ...cfg.cursor, force: opts.forceCursor }));
+      if (!res.cursor?.deferred) rebuildRollup(db);
+    }
     res.ms = Date.now() - at;
     setMeta(db, "scan.last", JSON.stringify(res));
     return res;
@@ -53,7 +58,7 @@ let workerRun: Promise<ScanResult> | null = null;
  * Run a scan on a worker thread with its own DB connection, so the dashboard
  * stays responsive while large files and SQLite databases are read.
  */
-export function scanInWorker(opts: { cursor?: boolean } = {}): Promise<ScanResult> {
+export function scanInWorker(opts: { cursor?: boolean; forceCursor?: boolean } = {}): Promise<ScanResult> {
   if (workerRun) return workerRun;
   workerRun = new Promise<ScanResult>((resolve, reject) => {
     const w = new Worker(new URL("./scan-worker.ts", import.meta.url).href);

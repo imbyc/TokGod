@@ -75,6 +75,8 @@ struct Bar: Decodable {
   let values: [Double]
 }
 struct Report: Decodable {
+  struct SyncNotice: Decodable { let message: String; let prominent: Bool }
+  let syncNotice: SyncNotice?
   let phase: Phase?
   let daily: Daily?
   let badge: Daily.Comparison?

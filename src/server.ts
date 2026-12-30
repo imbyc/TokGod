@@ -34,7 +34,7 @@ export function startServer(db: Database, cfg: Config) {
         // Same-origin only: a page on another site must not trigger scans.
         const origin = req.headers.get("origin");
         if (origin && new URL(origin).host !== url.host) return json({ error: "forbidden" }, 403);
-        return json(await scanInWorker());
+        return json(await scanInWorker({ forceCursor: true }));
       }
       return new Response("not found", { status: 404 });
     },

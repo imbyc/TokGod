@@ -3,6 +3,7 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { getMeta, setMeta } from "../db.ts";
 import { int } from "../jsonl.ts";
+import { CursorSyncError, cursorErrorKind, cursorFailure, type CursorSyncState } from "../cursor-status.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const API = "https://api2.cursor.sh/aiserver.v1.DashboardService";
@@ -60,10 +61,16 @@ export function readCursorToken(stateDb: string): string | null {
   }
 }
 
-async function fetchWindow(token: string, since: number, until: number) {
+interface CursorTransport {
+  request?: typeof fetch;
+  sleep?: (ms: number) => Promise<unknown>;
+  timeoutMs?: number;
+}
+
+export async function fetchCursorWindow(token: string, since: number, until: number, transport: CursorTransport = {}) {
   const events: any[] = [];
   for (let page = 1; page <= 500; page++) {
-    const res = await fetch(`${API}/GetFilteredUsageEvents`, {
+    const request = () => (transport.request ?? fetch)(`${API}/GetFilteredUsageEvents`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,
@@ -71,15 +78,35 @@ async function fetchWindow(token: string, since: number, until: number) {
         "Connect-Protocol-Version": "1",
       },
       body: JSON.stringify({ page, pageSize: PAGE, startDate: String(since), endDate: String(until) }),
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.timeout(transport.timeoutMs ?? 30_000),
       redirect: "error",
     });
-    if (res.status === 401 || res.status === 403) throw new Error(`Cursor 登录已失效（HTTP ${res.status}），请在 Cursor 里重新登录`);
-    if (!res.ok) throw new Error(`Cursor usage API HTTP ${res.status}`);
-    const body: any = await res.json();
-    const batch = Array.isArray(body?.usageEventsDisplay) ? body.usageEventsDisplay : [];
+    let batch: any[] = [];
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const res = await request();
+        if (!res.ok) {
+          await res.body?.cancel();
+          if (res.status === 401 || res.status === 403) throw new CursorSyncError(`Cursor 登录已失效（HTTP ${res.status}），请在 Cursor 里重新登录`, "auth");
+          const retryAfter = res.headers.get("retry-after");
+          const delay = retryAfter ? (/^\d+$/.test(retryAfter) ? Number(retryAfter) * 1000 : Math.max(0, Date.parse(retryAfter) - Date.now())) : 0;
+          throw new CursorSyncError(`Cursor usage API HTTP ${res.status}`,
+            res.status === 429 ? "rate-limit" : res.status === 408 || res.status >= 500 ? "network" : "other", Number.isFinite(delay) ? delay : 0);
+        }
+        const body: any = await res.json();
+        // Protobuf JSON may omit an empty repeated field, but reject invalid data.
+        if (!body || typeof body !== "object" || Array.isArray(body) || body.error ||
+            (body.usageEventsDisplay !== undefined && !Array.isArray(body.usageEventsDisplay))) throw new CursorSyncError("Cursor 用量接口返回格式异常", "other");
+        batch = body.usageEventsDisplay ?? [];
+        break;
+      } catch (error) {
+        if (attempt >= 1 || cursorErrorKind(error) !== "network" || (error instanceof CursorSyncError && error.retryAfterMs > 0)) throw error;
+        await (transport.sleep ?? Bun.sleep)(1000);
+      }
+    }
     events.push(...batch);
     if (batch.length < PAGE) break;
+    if (page === 500) throw new CursorSyncError("Cursor 用量分页超过上限，尚未同步完整", "other");
   }
   return events;
 }
@@ -108,10 +135,11 @@ export function storeCursorEvents(db: Database, events: any[]) {
   return n;
 }
 
-export async function collectCursor(
+async function collectCursorData(
   db: Database,
   opts: { stateDb: string; home: string; backfillFrom: string },
   now = Date.now(),
+  transport: CursorTransport = {},
 ) {
   const ids = readLocalConversationIds(opts.home, opts.stateDb);
   const ins = db.prepare("INSERT OR IGNORE INTO cursor_local_ids (id, origin, first_seen) VALUES (?, ?, ?)");
@@ -133,7 +161,7 @@ export async function collectCursor(
     let earliest = now;
     while (until > floor && emptyRun < 3) {
       const since = Math.max(floor, until - 30 * DAY);
-      const events = await fetchWindow(token, since, until);
+      const events = await fetchCursorWindow(token, since, until, transport);
       fetched += storeCursorEvents(db, events);
       emptyRun = events.length ? 0 : emptyRun + 1;
       earliest = since;
@@ -147,12 +175,48 @@ export async function collectCursor(
   } else {
     // Late-arriving events: always re-read the last two days.
     const since = Math.min(fetchedTo, now) - 2 * DAY;
-    const events = await fetchWindow(token, since, now);
+    const events = await fetchCursorWindow(token, since, now, transport);
     fetched += storeCursorEvents(db, events);
     setMeta(db, "cursor.fetchedTo", String(now));
   }
   setMeta(db, "cursor.lastOk", String(now));
   return { localIds: ids.size, fetched };
+}
+
+export function readCursorSync(db: Database): CursorSyncState | null {
+  if (getMeta(db, "cursor.enabled") === "false") return null;
+  const lastOk = Number(getMeta(db, "cursor.lastOk") ?? 0) || null;
+  const saved = getMeta(db, "cursor.sync");
+  if (saved) return { ...JSON.parse(saved), lastOk };
+  // Existing installations may still have an error written by the old engine.
+  const last = JSON.parse(getMeta(db, "scan.last") ?? "null");
+  return last?.errors?.cursor ? { failures: 1, lastOk, kind: cursorErrorKind(new Error(last.errors.cursor)), nextRetryAt: null }
+    : { failures: 0, lastOk, kind: null, nextRetryAt: null };
+}
+
+export async function collectCursor(
+  db: Database,
+  opts: { stateDb: string; home: string; backfillFrom: string; force?: boolean },
+  now = Date.now(),
+  transport: CursorTransport = {},
+) {
+  const previous = readCursorSync(db) ?? { failures: 0, lastOk: null, kind: null, nextRetryAt: null };
+  if (!opts.force && previous.nextRetryAt && now < previous.nextRetryAt) {
+    const ids = db.query("SELECT COUNT(*) n FROM cursor_local_ids").get() as { n: number };
+    return { localIds: ids.n, fetched: 0, deferred: true };
+  }
+  const startedAt = Date.now();
+  try {
+    const result = await collectCursorData(db, opts, now, transport);
+    setMeta(db, "cursor.sync", JSON.stringify({ failures: 0, lastOk: now, kind: null, nextRetryAt: null }));
+    return result;
+  } catch (error) {
+    // Use the completion time so a slow request cannot consume its own backoff.
+    const completedAt = now + Math.max(0, Date.now() - startedAt);
+    setMeta(db, "cursor.sync", JSON.stringify(cursorFailure(previous, error, completedAt)));
+    setMeta(db, "cursor.lastFailure", JSON.stringify({ at: completedAt, message: error instanceof Error ? error.message : String(error) }));
+    throw error;
+  }
 }
 
 /**

@@ -1,3 +1,4 @@
+import { annual } from "./annual";
 // Local IPC entry point. No HTTP listener, renderer-provided file paths or shell commands.
 import { weather } from "./weather";
 import { nativeReport } from "./native-report";
@@ -58,6 +59,7 @@ function summary(now: number, day?: ReturnType<typeof report>) {
   };
 }
 async function run() {
+  if (cmd === "annual") return annual(db, Number(range));
   if (cmd === "tray") return tray();
   if (cmd === "live") return summary(Date.now());
   if (cmd === "report" || cmd === "dashboard" || cmd === "native") {
@@ -87,7 +89,7 @@ async function run() {
       }
       return { external, tray: tray() };
     }
-    const result = await scan(db, cfg);
+    const result = await scan(db, cfg, { forceCursor: cmd === "scan" });
     const last = JSON.parse(getMeta(db, "publish.last") ?? "null");
     if (
       cfg.github.enabled &&
