@@ -29,6 +29,15 @@ function listIds(dir: string, depth: number, out: Map<string, string>, origin: s
  * directory names and composer headers), never message contents, so local
  * encryption of chat blobs does not matter.
  */
+function openCursorState(stateDb: string) {
+  // immutable URI avoids Cursor's live lock on macOS; some builds cannot open file: URIs.
+  try {
+    return new Database(`file:${stateDb}?immutable=1`, { readonly: true });
+  } catch {
+    return new Database(stateDb, { readonly: true });
+  }
+}
+
 export function readLocalConversationIds(cursorHome: string, stateDb: string): Map<string, string> {
   const ids = new Map<string, string>();
   listIds(join(cursorHome, "acp-sessions"), 0, ids, "acp");
@@ -39,7 +48,7 @@ export function readLocalConversationIds(cursorHome: string, stateDb: string): M
     }
   } catch {}
   try {
-    const db = new Database(`file:${stateDb}?immutable=1`, { readonly: true });
+    const db = openCursorState(stateDb);
     try {
       for (const r of db.query("SELECT composerId AS id FROM composerHeaders").all() as any[]) {
         if (typeof r.id === "string" && UUID.test(r.id)) ids.set(r.id.toLowerCase(), "ide");
@@ -52,7 +61,7 @@ export function readLocalConversationIds(cursorHome: string, stateDb: string): M
 
 export function readCursorToken(stateDb: string): string | null {
   try {
-    const db = new Database(`file:${stateDb}?immutable=1`, { readonly: true });
+    const db = openCursorState(stateDb);
     const row = db.query("SELECT value FROM ItemTable WHERE key = 'cursorAuth/accessToken'").get() as any;
     db.close();
     return typeof row?.value === "string" && row.value ? row.value : null;

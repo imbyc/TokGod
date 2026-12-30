@@ -3,7 +3,7 @@ import { Database } from "bun:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { collectCursor, fetchCursorWindow, readCursorSync, storeCursorEvents } from "../src/collectors/cursor";
+import { collectCursor, fetchCursorWindow, readCursorSync, readCursorToken, storeCursorEvents } from "../src/collectors/cursor";
 import { CursorSyncError, cursorErrorKind, cursorFailure, cursorNotice, type CursorSyncState } from "../src/cursor-status";
 import { getMeta, openDb, setMeta } from "../src/db";
 import { defaultConfig } from "../src/config";
@@ -39,6 +39,11 @@ function fixture() {
   setMeta(db, "cursor.allMineBefore", String(now));
   return { db, opts: { stateDb, home: root, backfillFrom: "2025-06-01" } };
 }
+
+test("fixture Cursor token can be read from the local state database", () => {
+  const { opts } = fixture();
+  expect(readCursorToken(opts.stateDb)).toBe("fixture-not-a-real-token");
+});
 
 test("transient request failure retries once and only repeats the failed page", async () => {
   const pages: number[] = [];
