@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>蹬糕 TokGod · 烧 Token，不烧心。</title>
+  <meta name="description" content="在 Mac 菜单栏或 Windows 托盘查看 AI 编程用量和预估费用。支持 Codex、Claude Code 和 Cursor，免费开源。">
+  <link rel="icon" href="images/tokgod.png">
+  <link rel="stylesheet" href="home.css">
+</head>
+<body>
+<header data-scene="night">
+  <nav class="wrap" aria-label="主导航">
+    <a class="brand" href="./"><img src="assets/munch-0.png" alt="">蹬糕 TokGod</a>
+    <div class="sky" role="group" aria-label="切换城市时段" hidden>
+      <button data-time="dawn" aria-pressed="false">清晨</button>
+      <button data-time="noon" aria-pressed="false">白天</button>
+      <button data-time="dusk" aria-pressed="false">黄昏</button>
+      <button data-time="night" aria-pressed="true">夜晚</button>
+    </div>
+    <a href="https://github.com/imbyc/TokGod/blob/main/docs/getting-started.md">使用指南</a>
+    <a href="https://github.com/imbyc/TokGod">GitHub ↗</a>
+  </nav>
+  <div class="hero wrap">
+    <div class="intro">
+      <h1>烧 Token，<br>不烧心。</h1>
+      <p>蹬糕把 AI 编程用量和预估费用放进菜单栏或托盘。<br>你写代码，青蛙吃掉每一口 Token。</p>
+      <a class="stat" href="#memory">Mac 关窗后常驻内存实测 <b>约 16 MB</b> ↓</a>
+      <div class="downloads">
+        <a href="https://github.com/imbyc/TokGod/releases/latest/download/TokGod-macOS-arm64.zip">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 1c0 3-2 5-5 5 0-3 2-5 5-5M21 8c-4 3-3 7 1 9-1 3-3 6-5 6-2 0-3-2-6-1-4 2-5 0-7-3C0 12 3 6 8 6c2 0 3 1 4 1s5-3 9 1"/></svg>下载 Mac 版<small>macOS 12+ · Apple 芯片</small>
+        </a>
+        <a href="https://github.com/imbyc/TokGod/releases/latest/download/TokGod-Windows-x64-setup.exe">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 4l9-1v8H1zm11-1.3L23 1v10H12zM1 13h9v8l-9-1zm11 0h11v10l-11-1.7z"/></svg>下载 Windows 版<small>Windows · x64</small>
+        </a>
+      </div>
+    </div>
+    <button id="feed" aria-label="投喂青蛙">
+      <span aria-live="polite">点我，喂一口！</span>
+      <img class="coin" src="assets/coin.png" alt="">
+      <img class="frog" src="assets/munch-0.png" alt="">
+    </button>
+  </div>
+</header>
+<main>
+  <section class="arena" aria-labelledby="question">
+    <h2 id="question">今天谁最能吃？</h2>
+    <div class="switch" role="group" aria-label="排行方式">
+      <button aria-pressed="true" data-metric="tokens">Token 用量</button>
+      <button aria-pressed="false" data-metric="cost">预估费用</button>
+    </div>
+    <ol class="podium" aria-live="polite" aria-atomic="true">
+      <li data-tokens="625" data-cost="4.20"><img src="assets/codex.png" alt="">Codex<strong>625 万</strong></li>
+      <li data-tokens="400" data-cost="5.25"><img src="assets/claude.png" alt="">Claude Code<strong>400 万</strong></li>
+      <li data-tokens="225" data-cost="2.35"><img src="assets/cursor.png" alt="">Cursor<strong>225 万</strong></li>
+    </ol>
+    <div class="caption">演示数据 <button id="preview">查看完整仪表盘 ↗</button></div>
+    <dialog aria-label="Windows 版仪表盘演示">
+      <form method="dialog"><span>Windows 版 · 演示数据</span><button>关闭 ×</button></form>
+      <a href="assets/dashboard.png"><img src="assets/dashboard.png" alt="查看原图：今日用量 1250 万 Tokens，预估费用 11.80 美元，含模型排行和小时趋势"></a>
+    </dialog>
+  </section>
+  <section id="memory">
+    <div class="wrap">
+      <div>
+        <h2>关掉窗口，照常统计。</h2>
+        <p>Mac 关窗后常驻内存实测</p>
+        <div class="reading">约 <strong>16</strong> MB</div>
+        <div class="saving">优化前约 286 MB <b>↓ 约 94%</b></div>
+        <details><summary>查看内存测试条件</summary>
+        <p>优化前（v0.3.11）和优化后（v0.3.12）均使用正式版。通过 top 查看关窗后的常驻进程，优化前包含关联的 WebKit 进程，优化后仅菜单栏进程常驻。两次均不计短时扫描进程，实际占用因设备和版本而异。</p>
+      </details>
+      </div>
+      <img src="assets/nap.png" alt="打盹的像素青蛙">
+    </div>
+  </section>
+</main>
+<footer class="wrap">蹬糕 TokGod · 免费开源<a href="https://github.com/imbyc/TokGod/blob/main/docs/data-and-privacy.md">数据与隐私</a><a href="https://github.com/imbyc/TokGod/releases">所有版本</a><a href="https://github.com/imbyc/TokGod/issues">反馈问题</a></footer>
+<script>
+  const podium = document.querySelector('.podium');
+  const metrics = document.querySelectorAll('[data-metric]');
+  for (const button of metrics) {
+    button.onclick = () => {
+      const metric = button.dataset.metric;
+      for (const item of metrics) item.setAttribute('aria-pressed', item === button);
+      document.querySelector('#question').textContent = metric === 'cost' ? '今天谁最烧钱？' : '今天谁最能吃？';
+      const tools = Array.from(podium.children);
+      tools.sort((a, b) => b.dataset[metric] - a.dataset[metric]);
+      for (const tool of tools) {
+        tool.querySelector('strong').textContent = metric === 'cost' ? '$' + tool.dataset.cost : tool.dataset.tokens + ' 万';
+      }
+      podium.replaceChildren(...tools);
+    };
+  }
+  document.querySelector('#preview').onclick = () => document.querySelector('dialog').showModal();
+
+  const sky = document.querySelector('.sky');
+  const header = document.querySelector('header');
+  sky.hidden = false;
+  for (const button of sky.children) {
+    button.onclick = () => {
+      header.dataset.scene = button.dataset.time;
+      for (const item of sky.children) item.setAttribute('aria-pressed', item === button);
+    };
+  }
+
+  const feed = document.querySelector('#feed');
+  const lines = ['啊呜！再来一口。', '不是哥们，你开了几个 Agent？', '这个项目最好真的能上市。', '嗝……吃撑了。'];
+  let bites = 0;
+  feed.onclick = () => {
+    feed.querySelector('span').textContent = lines[bites++ % lines.length];
+    feed.classList.remove('eating');
+    void feed.offsetWidth;
+    feed.classList.add('eating');
+  };
+</script>
+</body>
+</html>

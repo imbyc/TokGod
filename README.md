@@ -14,6 +14,15 @@
   <a href="https://github.com/imbyc/TokGod/issues">反馈问题</a>
 </p>
 
+**Mac 版关窗后，常驻内存实测约 16 MB（优化前约 286 MB）。** 关掉仪表盘，菜单栏里的青蛙照吃，今日用量和预估费用照常更新。
+
+<details>
+<summary>查看内存测试条件</summary>
+
+同一台 Mac 上对比 v0.3.11 与 v0.3.12 正式版：用 <code>top</code> 查看关窗后的常驻进程，旧版含关联的 WebKit 进程，新版只剩原生菜单栏进程。未计入短时扫描进程；开窗时占用会更高，实际数值因设备和版本而异。
+
+</details>
+
 <p align="center">
   <img src="docs/images/product-render.png" width="960" alt="蹬糕 TokGod 产品渲染：绿色青蛙吃 Token，旁边展示用量、预估费用与来源趋势；产品示意，演示数据" />
   <br /><sub>产品渲染示意 · 演示数据，实际界面以应用为准</sub>
