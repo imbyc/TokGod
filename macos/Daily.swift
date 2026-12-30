@@ -54,7 +54,7 @@ struct DailyView: View {
   @State private var output = false
   @State private var compact = false
   @State private var detail = ""
-  @State private var guide = false
+  let showGuide: () -> Void
   @State private var bubble = 0
   @State private var replay = 0
   var body: some View {
@@ -62,7 +62,7 @@ struct DailyView: View {
       hero
       if let phase = r.phase {
         Button {
-          guide = true
+          showGuide()
         } label: {
           PhaseAppetite(phase: phase)
         }
@@ -75,15 +75,16 @@ struct DailyView: View {
           hourly
         }.frame(minWidth: 275, idealWidth: 330, maxWidth: 390)
       }.lineLimit(1).minimumScaleFactor(0.78).monospacedDigit()
-    }.popover(isPresented: $guide) {
-      if let phase = r.phase { PhaseGuide(phase: phase) }
     }
     .onChange(of: r.phase?.date) { _ in bubble = 0 }
+    .onChange(of: pet) { _ in bubble = 0 }
     .onChange(of: r.comment) { _ in bubble = 0 }
     .onChange(of: r.phase?.art) { _ in bubble = 0 }
   }
   var utterances: [String] {
-    ([r.comment] + (r.phase?.lines ?? [])).reduce(into: [String]()) { result, line in
+    let special = (r.phase?.petLines ?? []).dropFirst(max(0, pet - 1)).prefix(pet == 0 ? 0 : 1)
+    return ([r.comment] + special + (r.phase?.lines ?? [])).reduce(into: [String]()) {
+      result, line in
       if !line.isEmpty && !result.contains(line) { result.append(line) }
     }
   }
@@ -102,7 +103,7 @@ struct DailyView: View {
             Text(data.heading).bold().font(.system(size: 15))
             if let phase = r.phase {
               Button {
-                guide = true
+                showGuide()
               } label: {
                 PhaseBadge(phase: phase)
               }
@@ -153,7 +154,7 @@ struct DailyView: View {
               .background(Color(hex: 0xfff3cf)).cornerRadius(12)
           }.buttonStyle(.plain).help("点击气泡换一句；点击宠物投喂")
             .accessibilityLabel("换一句宠物气泡")
-          Pet(pet: pet, size: 110, scene: r.phase?.art)
+          Pet(pet: pet, size: 110, scene: r.phase?.art, idleFrame: r.phase?.petFrame ?? 0)
             .overlay(alignment: .topLeading) {
               if r.phase?.king == true {
                 PhaseCrown(replay: replay).frame(width: 43, height: 30)

@@ -205,3 +205,25 @@ test("场景气泡适配打盹、休息和饱腹，不吞掉破亿插话", () =>
   const stuffed=report(2e8,{history:[],isToday:false,previous:5e8});
   expect(phase(stuffed,now).lines).toContain(speak(stuffed,now));
 });
+
+test('guide highlights by absolute rank and replays a genuine date, including a new record itself',()=>{
+  const ctx={record:3341353751,recordDate:'2026-08-04',history:Array(7).fill(911000000)};
+  const p=phase(report(71560000,ctx),noon);
+  expect(p.guide.rows).toHaveLength(10);
+  expect(p.guide.rows.filter(row=>row.name===p.badge)).toEqual([{name:'上坡了',threshold:'5000万 起'}]);
+  expect(p.guide.rows[9].threshold).toBe('超过此前纪录 33.41亿');
+  expect(p.stage).toBe('饿了');
+  expect(p.replayLabel).toBe('回看 8 月 4 日蹬基');
+  expect(phase(report(ctx.record,ctx),noon).replayDate).toBe(ctx.recordDate);
+  const king=phase(report(ctx.record+123,ctx),noon);
+  expect(king.replayDate).toBe(king.date);
+  expect(king.recordGain).toBe('比原纪录多 123');
+  expect(phase(report(1),noon).replayDate).toBeNull();
+});
+
+test('the other pets follow the four food stages without replacing special event speech',()=>{
+  const states=[1,3e7,1e8,2e8].map(total=>phase(report(total),noon));
+  expect(states.map(p=>p.petFrame)).toEqual([0,2,4,6]);
+  expect(states.every(p=>p.petLines.length===2)).toBe(true);
+  expect(phase(report(2e8,{record:1e8}),noon).petLines).toEqual([]);
+});

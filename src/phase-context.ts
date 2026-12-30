@@ -24,6 +24,10 @@ export function phaseContext(db: Database, date: string, now: number) {
       GROUP BY age HAVING total > 0 ORDER BY age DESC
   `).all(from) as PriorDay[];
   const context = dayContext(db, date, now, baseline(days));
+  // Days are oldest first. Only the first occurrence of the high score won it;
+  // a later tie or a record from the seven-day warm-up is not replayable.
+  const winner = days.findIndex(day => day.total === context.record);
+  const recordDate = winner >= 7 ? localDate(from - (days[winner].age + 1) * DAY) : null;
   const beforeYesterday = days.filter(day => day.age > 0);
   const prior = baseline(beforeYesterday);
   const yesterday = report(db, "day", localDate(from - DAY));
@@ -69,6 +73,7 @@ export function phaseContext(db: Database, date: string, now: number) {
   }
   return {
     ...context,
+    recordDate,
     history: days.slice(-7).map(day => day.total),
     yesterday: {
       date: yesterday.date,

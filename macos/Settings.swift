@@ -79,6 +79,7 @@ struct Preferences: View {
   @State private var startError = ""
   @State private var start = files.fileExists(atPath: startFile.path)
   @State private var confirm = false
+  @State private var showPhrases = false
   @State private var manual = false
   @State private var draft = ""
   @State private var showKey = false
@@ -131,6 +132,7 @@ struct Preferences: View {
       Rule()
       HStack {
         Text("标题栏文案")
+        Button("全部文案") { showPhrases = true }.sheet(isPresented: $showPhrases) { PhraseBook() }
         Spacer()
         HStack(spacing: 2) {
           ForEach(0..<3) { i in
@@ -381,5 +383,52 @@ extension View {
   func segments() -> some View {
     padding(3).background(Color.shade).cornerRadius(9).overlay(
       RoundedRectangle(cornerRadius: 9).strokeBorder(Color.line))
+  }
+}
+
+private struct PhraseBook: View {
+  struct Tab: Decodable {
+    struct Topic: Decodable {
+      let title: String
+      let lines: [String]
+    }
+    let name: String
+    let groups: [Topic]
+  }
+  @Environment(\.dismiss) private var dismiss
+  @State private var index = 0
+  private static let tabs: [Tab] = {
+    guard let data = try? Data(contentsOf: resources.appendingPathComponent("phrases.json")),
+      let tabs = try? JSONDecoder().decode([Tab].self, from: data)
+    else { return [] }
+    return tabs
+  }()
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      HStack {
+        Text("蹬糕的段子库").font(.headline)
+        Spacer()
+        Button("关闭") { dismiss() }.keyboardShortcut(.cancelAction).accessibilityLabel("关闭文案库")
+      }
+      if Self.tabs.indices.contains(index) {
+        Picker("分类", selection: $index) {
+          ForEach(Self.tabs.indices, id: \.self) { i in Text(Self.tabs[i].name).tag(i) }
+        }.labelsHidden().pickerStyle(.segmented)
+        Text(index == 2 ? "花括号中的内容会换成实际的时间或工具名称。" : "按实际触发条件分组。").hint()
+        ScrollView {
+          LazyVStack(alignment: .leading, spacing: 10) {
+            ForEach(Self.tabs[index].groups, id: \.title) { group in
+              Text(group.title).font(.headline).foregroundColor(.accent).padding(.top, 6)
+              ForEach(group.lines, id: \.self) { line in
+                Text(line)
+                Rule()
+              }
+            }
+          }.textSelection(.enabled)
+        }.id(index)
+      } else {
+        Text("文案库未能加载")
+      }
+    }.padding(24).frame(width: 530, height: 480).foregroundColor(.ink).background(Color.panel)
   }
 }

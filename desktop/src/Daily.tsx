@@ -30,7 +30,15 @@ export function Daily({
   const [detail, setDetail] = useState("");
   const [now, setNow] = useState(Date.now);
   const [sheet, setSheet] = useState<"" | "guide" | "receipt">("");
+  const [replay, setReplay] = useState(0);
   const p = phase(r, now);
+  function openRecord() {
+    setSheet("");
+    if (!p.replayDate) return;
+    if (p.replayDate === p.date) setReplay((n) => n + 1);
+    else visit(p.replayDate);
+    window.scrollTo(0, 0);
+  }
   const d = overview(r, ids, now);
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -68,12 +76,21 @@ export function Daily({
     <div className="daily">
       <div className="phase-actions">
         <small>全部工具 · 含缓存</small>
+        {p.replayDate && !p.king && (
+          <button
+            className="direct-replay"
+            onClick={openRecord}
+            title={p.replayLabel}
+          >
+            ✦ 蹬基回放
+          </button>
+        )}
         {p.today && p.receipt && (
           <button onClick={() => setSheet("receipt")}>昨日结算</button>
         )}
       </div>
       <PhaseHero
-        key={p.date}
+        key={`${p.date}-${replay}`}
         p={p}
         r={r}
         d={d}
@@ -210,9 +227,22 @@ export function Daily({
             <h2>
               {p.badge} · {p.stage}
             </h2>
-            <p>{p.guide}</p>
-            <button className="phase-primary" onClick={() => setSheet("")}>
-              知道了
+            <div className="guide-scroll">
+              <p>{p.guide.intro}</p>
+              {p.guide.rows.map((row) => (
+                <div
+                  key={row.name}
+                  className="phase-pair"
+                  aria-current={row.name === p.badge}
+                >
+                  <span>{row.name}</span>
+                  <b>{row.threshold}</b>
+                </div>
+              ))}
+              <p>{p.guide.note}</p>
+            </div>
+            <button className="phase-primary" onClick={openRecord}>
+              {p.replayLabel || "知道了"}
             </button>
           </div>
         </PhaseDialog>

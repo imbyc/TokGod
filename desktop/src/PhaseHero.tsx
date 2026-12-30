@@ -73,7 +73,11 @@ export function PhaseReceipt({
         <strong>{receipt.total}</strong>
         <span>{receipt.rank}</span>
         <img
-          src={pet === 0 ? `/scenes/${receipt.art}.png` : sprite(pet)}
+          src={
+            pet === 0
+              ? `/scenes/${receipt.art}.png`
+              : sprite(pet, receipt.petFrame)
+          }
           alt=""
           onError={(e) => {
             if (e.currentTarget.getAttribute("src") !== sprite(pet))
@@ -110,7 +114,9 @@ export function PhaseRecord({ p }: { p: Phase }) {
       <div>
         <b>✦　刷新单日纪录</b>
         <strong>{p.recordText}</strong>
-        <small>最近 {p.history.length} 个活跃日 · 含当天</small>
+        <small>
+          {p.recordGain} · 最近 {p.history.length} 个活跃日
+        </small>
       </div>
       <div
         className="phase-history"
@@ -149,12 +155,14 @@ export function PhaseHero({
   const [replay, setReplay] = useState(0);
   const [failedArt, setFailedArt] = useState("");
   // Automatic conversation stays in charge until the user asks for another line.
+  const lines =
+    pet && p.petLines.length ? [p.petLines[pet - 1], ...p.lines] : p.lines;
   const speech =
-    line && p.lines.length
-      ? p.lines[(line - 1) % p.lines.length]
-      : comment || p.lines[0] || "";
-  const art = `/scenes/${p.art}.png`;
-  const scene = pet === 0 && failedArt !== art;
+    line && lines.length
+      ? lines[(line - 1) % lines.length]
+      : comment || lines[0] || "";
+  const art = pet === 0 ? `/scenes/${p.art}.png` : sprite(pet, p.petFrame);
+  const scene = failedArt !== art;
   const progress = Math.min(1, Math.max(0, p.progress));
   const stageIndex =
     p.stage === "休息" || p.stage === "饿了"
@@ -237,8 +245,8 @@ export function PhaseHero({
             onClick={() =>
               setLine((n) => {
                 const next = n + 1;
-                return p.lines.length > 1 &&
-                  p.lines[(next - 1) % p.lines.length] === speech
+                return lines.length > 1 &&
+                  lines[(next - 1) % lines.length] === speech
                   ? next + 1
                   : next;
               })
@@ -260,7 +268,7 @@ export function PhaseHero({
           {p.king && (
             <img
               key={`${p.date}-${replay}`}
-              className="phase-crown"
+              className={pet ? "phase-crown alternate-pet" : "phase-crown"}
               src="/scenes/crown.png"
               alt="纪录皇冠"
             />
@@ -318,7 +326,8 @@ export function PhaseHero({
         title="查看个人饭量与称号门槛"
       >
         <span>
-          {p.today ? "今天" : "那天"}吃到平时的 <b>{p.ratio}</b>
+          {p.today ? "今天" : "那天"}吃到{p.personalized ? "平时" : "基准"}的{" "}
+          <b>{p.ratio}</b>
         </span>
         <span
           className="phase-meter"
@@ -344,7 +353,7 @@ export function PhaseHero({
           />
         </span>
         <span className="phase-usual">
-          平时 <b>{p.usual}</b> / 天
+          {p.personalized ? "平时" : "基准"} <b>{p.usual}</b> / 天
         </span>
       </button>
     </>

@@ -42,7 +42,7 @@ function cursor(db: Database, id: string, ts: number, total: number, model = "te
 
 fixture("phase: empty database supplies a real previous calendar date and safe zeros", db => {
   expect(phaseContext(db, date, now)).toEqual({
-    isToday: true, previous: 0, record: null, history: [], lastUsage: null,
+    isToday: true, previous: 0, record: null, recordDate: null, history: [], lastUsage: null,
     yesterday: {
       date: "2026-12-28", total: 0, cost: 0, previous: 0, record: null,
       leader: "", leaderRatio: 0, peakHour: 0, peak: 0, history: [],
@@ -243,4 +243,16 @@ test("phase: desktop report/dashboard/native accept day context; non-day/tray/li
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+fixture("replay uses the first qualifying high, not a tie, warm-up day or future day", db => {
+  for(let i=1;i<=7;i++) bucket(db,from-(20-i)*DAY,100*i);
+  bucket(db,from-12*DAY,700);
+  expect(phaseContext(db,date,now).recordDate).toBeNull();
+  bucket(db,from-11*DAY,801);
+  bucket(db,from-2*DAY,801);
+  bucket(db,from,900);
+  expect(phaseContext(db,date,now).recordDate).toBe(localDate(from-11*DAY));
+  expect(phaseContext(db,localDate(from-11*DAY),now).recordDate).toBeNull();
+  expect(phaseContext(db,localDate(from+DAY),now).recordDate).toBe(date);
 });

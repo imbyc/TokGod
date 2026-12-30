@@ -20,14 +20,58 @@ struct PhaseBadge: View {
 
 struct PhaseGuide: View {
   let phase: Phase
+  let close: () -> Void
+  let replay: () -> Void
+  private let gold = Color.theme(0x915011, 0xffda78)
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 16) {
-        Text(phase.badge + " · " + phase.stage).font(.headline)
-        Text(phase.guide).font(.system(size: 13)).lineSpacing(7)
-          .lineLimit(nil).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-      }.frame(maxWidth: .infinity, alignment: .leading).padding(22)
-    }.frame(width: 410, height: 430).foregroundColor(.ink).background(Color.panel)
+    GeometryReader { box in
+      let compact = box.size.height < 700
+      ZStack {
+        Color(hex: 0x07091b).opacity(0.67).onTapGesture(perform: close)
+        VStack(spacing: 0) {
+          HStack {
+            Text(phase.badge + " · " + phase.stage).font(.system(size: 16, weight: .bold))
+            Spacer()
+            Button(action: close) {
+              Image(systemName: "xmark").font(.system(size: 13, weight: .bold))
+                .frame(width: 30, height: 30).background(Color.shade).clipShape(Circle())
+            }.keyboardShortcut(.cancelAction).accessibilityLabel("关闭称号说明")
+          }
+          ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 0) {
+              Text(phase.guide.intro).font(.system(size: 13)).lineSpacing(5)
+                .padding(.vertical, compact ? 7 : 13)
+              ForEach(phase.guide.rows, id: \.name) { row in
+                HStack {
+                  Text(row.name)
+                  Spacer(minLength: 8)
+                  Text(row.threshold).bold().foregroundColor(row.name == phase.badge ? gold : .ink)
+                }.font(.system(size: compact ? 13 : 14)).lineLimit(1).minimumScaleFactor(0.8)
+                  .frame(height: compact ? 31 : 40)
+                  .overlay(alignment: .bottom) {
+                    Rectangle().stroke(style: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
+                      .foregroundColor(Color.theme(0xd5daea, 0x41485f)).frame(height: 0.5)
+                  }
+              }
+              Text(phase.guide.note).font(.system(size: 13)).lineSpacing(4).padding(
+                .top, compact ? 9 : 15)
+            }.foregroundColor(Color.theme(0x535e78, 0xc3cdeb)).fixedSize(
+              horizontal: false, vertical: true)
+          }
+          Button(action: phase.replayDate == nil ? close : replay) {
+            Text(phase.replayDate == nil ? "知道了" : phase.replayLabel)
+              .font(.system(size: 16, weight: .bold)).foregroundColor(Color(hex: 0x32213a))
+              .frame(maxWidth: .infinity).frame(height: 44).background(Color(hex: 0xffdb86))
+              .cornerRadius(9)
+          }.padding(.top, 10)
+        }.padding(.horizontal, 25).padding(.vertical, compact ? 13 : 21)
+          .frame(width: 448, height: min(box.size.height - 24, compact ? 558 : 654))
+          .background(Color.theme(0xffffff, 0x1c2031)).cornerRadius(19)
+          .overlay(RoundedRectangle(cornerRadius: 19).strokeBorder(Color.theme(0xd2d6e5, 0x655479)))
+          .shadow(color: .black.opacity(0.3), radius: 26, y: 12)
+          .foregroundColor(.ink).buttonStyle(.plain)
+      }.frame(width: box.size.width, height: box.size.height)
+    }
   }
 }
 
@@ -46,7 +90,7 @@ struct PhaseAppetite: View {
   }
   var body: some View {
     HStack(spacing: 13) {
-      (Text(phase.today ? "今天吃到平时的 " : "那天吃了平时的 ")
+      (Text((phase.today ? "今天吃到" : "那天吃了") + (phase.personalized ? "平时的 " : "基准的 "))
         .foregroundColor(.muted) + Text(phase.ratio).bold().foregroundColor(.ink))
       GeometryReader { box in
         HStack(spacing: 3) {
@@ -60,10 +104,11 @@ struct PhaseAppetite: View {
           }
         }.cornerRadius(6)
         RoundedRectangle(cornerRadius: 2).fill(Color.theme(0x648e28, 0xccf272))
-          .frame(width: 3, height: 28)
+          .frame(width: 3, height: 7)
           .offset(x: max(0, box.size.width - 3) * min(1, max(0, phase.progress)), y: -3)
       }.frame(minWidth: 120).frame(height: 22)
-      (Text("平时 ").foregroundColor(.muted) + Text(phase.usual).bold().foregroundColor(.ink)
+      (Text(phase.personalized ? "平时 " : "基准 ").foregroundColor(.muted)
+        + Text(phase.usual).bold().foregroundColor(.ink)
         + Text(" / 天").foregroundColor(.muted))
         .help("此前 7 个有用量日的中位数")
     }.font(.system(size: 12)).lineLimit(1).minimumScaleFactor(0.8)
@@ -84,7 +129,8 @@ struct PhaseRecord: View {
           .foregroundColor(Color.theme(0x8a581d, 0xffdf91))
         Text(phase.recordText).font(.system(size: 18, weight: .heavy)).foregroundColor(.ink)
           .lineLimit(2).minimumScaleFactor(0.75)
-        Text("最近活跃日对比 · 含当天").font(.system(size: 10)).foregroundColor(.muted)
+        Text(phase.recordGain + " · 最近 \(phase.history.count) 个活跃日").font(.system(size: 10))
+          .foregroundColor(.muted)
       }.frame(maxWidth: .infinity, alignment: .leading)
       HStack(alignment: .bottom, spacing: 4) {
         let history = Array(phase.history.suffix(8))
@@ -126,8 +172,9 @@ struct PhaseReceiptCard: View {
             if pet == 0 {
               art(receipt.art).aspectRatio(contentMode: .fit)
             } else {
-              Image(nsImage: sprite(pet, 0)).resizable().interpolation(.none).aspectRatio(
-                contentMode: .fit)
+              Image(nsImage: sprite(pet, receipt.petFrame)).resizable().interpolation(.none)
+                .aspectRatio(
+                  contentMode: .fit)
             }
           }.frame(width: 124, height: 88).padding(.top, 16)
         }.padding(24).foregroundColor(.white)

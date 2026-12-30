@@ -119,6 +119,8 @@ try {
   }
   if (mac) {
     const contents = resolve(assets, "../..");
+    const tabs = JSON.parse(readFileSync(join(contents,"Resources/phrases.json"),"utf8"));
+    assert.deepEqual(tabs.map((tab:{count:number})=>tab.count),[46,10,84]);
     const deps = Bun.spawnSync(["otool", "-L", join(contents, "MacOS/tokgod-desktop")]);
     assert.equal(deps.exitCode, 0);
     assert.match(deps.stdout.toString(), /AppKit.framework/);

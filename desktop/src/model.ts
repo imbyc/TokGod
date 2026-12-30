@@ -50,6 +50,7 @@ export interface Report {
     record: number | null;
     /** Latest seven positive-use days before the selected day, oldest first. */
     history?: number[];
+    recordDate?: string | null;
     /** Previous Shanghai calendar day, including a day with no usage. */
     yesterday?: {
       date: string;

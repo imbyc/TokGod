@@ -139,7 +139,17 @@ func engine<T: Decodable>(_ args: [String], secret: String? = nil, done: @escapi
   }
 }
 struct Phase: Decodable {
-  let date, stage, ratio, usual, badge, art, champion, recordText, guide: String
+  struct Guide: Decodable {
+    struct Row: Decodable { let name, threshold: String }
+    let intro, note: String
+    let rows: [Row]
+  }
+  let date, stage, ratio, usual, badge, art, champion, recordText, recordGain, replayLabel: String
+  let guide: Guide
+  let replayDate: String?
+  let personalized: Bool
+  let petFrame: Int
+  let petLines: [String]
   let today, king: Bool
   let progress: Double
   let history: [Double]
@@ -147,6 +157,7 @@ struct Phase: Decodable {
   let receipt: Receipt?
 }
 struct Receipt: Decodable {
+  let petFrame: Int
   let date, title, total, rank, art, comment: String
   let rows: [[String]]
 }

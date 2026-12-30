@@ -30,9 +30,10 @@ const royal = [
   "新纪录！来糕，封赏！",
   "这顶皇冠，吃出来的。",
 ];
-const tiers = copy.tiers
-  .map((t) => `${t.min ? tokens(t.min) + " 起" : "零用量"}　${t.name}`)
-  .join("\n");
+const tiers = copy.tiers.map((t) => ({
+  name: t.name,
+  threshold: t.min ? tokens(t.min) + " 起" : "零用量",
+}));
 
 // Compare only with completed active days. Use a fixed target until a full week exists.
 function growth(
@@ -71,7 +72,26 @@ function growth(
     lines: king ? royal : remarks[art],
     history: [...values, total].map((n) => n / ceiling),
     recordText: king ? `${tokens(record)} → ${tokens(total)}` : "",
-    guide: `${personalized ? "此前 7 个有用量日的中位数" : "活跃日不足 7 天，暂用固定基准"}：${tokens(base)} / 天\n不到 20% 饿了，20% 起开吃，80% 起吃饱，170% 起撑了。周末低于 20% 则休息。\n\n${tiers}\n蹬基　${record ? "超过此前纪录 " + tokens(record) : "积累 7 个活跃日后再破纪录"}\n\n每亿 Tokens 一枚金币，十枚换一袋。`,
+    recordGain: king ? `比原纪录多 ${tokens(total - record)}` : "",
+    personalized,
+    petFrame: [0, 2, 4, 6][k],
+    petLines:
+      king || rest || art === "nap"
+        ? []
+        : [
+            [
+              "瓜子呢？",
+              "左右脸颊轮流装。",
+              "两边都装满了。",
+              "仓库满了，暂停收货！",
+            ][k],
+            [
+              "引力微弱，等投喂。",
+              "又吸进来一颗！",
+              "今天的星光够了。",
+              "连光都挤不进来了。",
+            ][k],
+          ],
   };
 }
 function receipt(y: Yesterday) {
@@ -84,6 +104,7 @@ function receipt(y: Yesterday) {
     total: tokens(y.total),
     rank: `${g.badge} · ${g.stage}`,
     art: g.art,
+    petFrame: g.petFrame,
     rows: [
       ["预估费用", usd(y.cost)],
       [
@@ -133,8 +154,33 @@ export function phase(r: Report, now: number) {
   const current = y?.leader
     ? ranking(r.byModel, "", "total", 1).rows[0]?.model
     : null;
+  const g = growthFor(r, now);
+  const record = r.context?.record;
+  const replayDate = g.king
+    ? g.date
+    : record
+      ? (r.context?.recordDate ?? null)
+      : null;
+  const replayLabel = replayDate
+    ? `回看 ${replayDate.slice(0, 4) === g.date.slice(0, 4) ? "" : replayDate.slice(0, 4) + " 年 "}${Number(replayDate.slice(5, 7))} 月 ${Number(replayDate.slice(8))} 日蹬基`
+    : "";
   return {
-    ...growthFor(r, now),
+    ...g,
+    replayDate,
+    replayLabel,
+    guide: {
+      intro: `${g.personalized ? "此前 7 个有用量日的中位数为" : "活跃日不足 7 天，暂用固定基准 "}${g.usual}。不到 20% 饿了，20% 起开吃，80% 起吃饱，170% 起撑。周末不足 20% 则休息。`,
+      rows: [
+        ...tiers,
+        {
+          name: copy.record,
+          threshold: record
+            ? `超过此前纪录 ${tokens(record)}`
+            : "积累 7 个活跃日后再破纪录",
+        },
+      ],
+      note: "称号按绝对用量算，体型按自己的平时饭量算。破纪录优先显示「蹬基」。",
+    },
     today,
     champion:
       y && current && current !== y.leader

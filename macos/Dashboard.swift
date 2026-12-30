@@ -69,6 +69,7 @@ struct Pet: View {
   let pet: Int
   let size: CGFloat
   var scene: String? = nil
+  var idleFrame = 0
   @State private var combo = 0
   @State private var last = Date.distantPast
   @State private var frame = 0
@@ -111,7 +112,7 @@ struct Pet: View {
             art(scene).aspectRatio(contentMode: .fit)
               .scaleEffect(1.40, anchor: .bottom).offset(y: size * 0.09)
           } else {
-            Image(nsImage: sprite(pet, frame)).resizable().interpolation(.none)
+            Image(nsImage: sprite(pet, active ? frame : idleFrame)).resizable().interpolation(.none)
           }
         }.frame(width: size, height: size * 0.875)
           .scaleEffect(hover && !active ? 1.07 : 1).animation(
@@ -160,6 +161,17 @@ struct Dashboard: View {
   @ObservedObject var app: App
   @State private var receipt: PhaseReceiptPresentation?
   @State private var yesterdayFrom: String?
+  @State private var guide: Phase?
+  private func openRecord(_ phase: Phase) {
+    guide = nil
+    guard let key = phase.replayDate else { return }
+    let parts = key.split(separator: "-").compactMap { Int($0) }
+    guard parts.count == 3,
+      let date = shanghai.date(
+        from: DateComponents(year: parts[0], month: parts[1], day: parts[2])), dateKey(date) == key
+    else { return }
+    app.change(0, key == dateKey(Date()) ? nil : date)
+  }
   private let receiptSeenKey = "phase.receipt.presented-day"
   private var receiptCandidate: PhaseReceiptPresentation? {
     guard !app.settings, app.period == 0, let phase = app.report?.phase,
@@ -168,7 +180,7 @@ struct Dashboard: View {
     return PhaseReceiptPresentation(receipt: value, day: phase.date)
   }
   private func presentReceipt(automatically: Bool) {
-    guard receipt == nil, let candidate = receiptCandidate else { return }
+    guard guide == nil, receipt == nil, let candidate = receiptCandidate else { return }
     if automatically && defaults.string(forKey: receiptSeenKey) == candidate.day { return }
     defaults.set(candidate.day, forKey: receiptSeenKey)
     receipt = candidate
@@ -194,7 +206,7 @@ struct Dashboard: View {
             if let r = app.report {
               ForEach(r.errors, id: \.self) { Text($0).foregroundColor(.orange) }
               if let daily = r.daily {
-                DailyView(r: r, data: daily, pet: app.pet)
+                DailyView(r: r, data: daily, pet: app.pet) { guide = r.phase }
               } else {
                 Metrics(r: r, pet: app.pet, period: app.period)
               }
@@ -209,6 +221,15 @@ struct Dashboard: View {
       }.id(app.settings)
     }.frame(minWidth: 800, minHeight: 510).background(Color.canvas).foregroundColor(.ink)
       .buttonStyle(.plain).font(.system(size: 14))
+      .disabled(guide != nil).accessibilityHidden(guide != nil)
+      .blur(radius: guide == nil ? 0 : 5)
+      .overlay {
+        if let phase = guide {
+          PhaseGuide(phase: phase, close: { guide = nil }, replay: { openRecord(phase) })
+        }
+      }
+      .onChange(of: app.settings) { _ in guide = nil }
+      .onChange(of: app.report?.phase?.date) { _ in guide = nil }
       .onAppear { presentReceipt(automatically: true) }
       .onChange(of: receiptCandidate?.id) { _ in presentReceipt(automatically: true) }
       .sheet(item: $receipt, onDismiss: receiptDismissed) { value in
@@ -302,6 +323,15 @@ struct Dashboard: View {
         }
       }.segments().fixedSize()
       Spacer()
+      if let phase = app.report?.phase, phase.replayDate != nil, !phase.king {
+        Button {
+          openRecord(phase)
+        } label: {
+          Text("✦ 蹬基回放").font(.system(size: 12, weight: .semibold)).foregroundColor(
+            Color.theme(0x8a581d, 0xffdf91)
+          ).padding(.horizontal, 9).frame(height: 30).segmentsButton()
+        }.help(phase.replayLabel)
+      }
       if receiptCandidate != nil {
         Button {
           presentReceipt(automatically: false)

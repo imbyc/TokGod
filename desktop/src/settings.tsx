@@ -5,6 +5,8 @@ import { check, type Update } from "@tauri-apps/plugin-updater";
 import { enable, disable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { pets, sprite } from "./model";
 import type { useSlogan } from "./useSlogan";
+import { book } from "./phraseBook";
+import { PhaseDialog } from "./PhaseHero";
 import { brand } from "./slogan";
 type GithubRepo = { fullName: string; private: boolean; defaultBranch: string };
 type GithubAuth = {
@@ -21,8 +23,7 @@ type GithubSettings = {
 };
 function connectionHint(auth?: GithubAuth) {
   if (!auth?.connected) return "";
-  if (auth.source === "gh")
-    return "这台电脑已经登录了 GitHub，不用再填密钥。";
+  if (auth.source === "gh") return "这台电脑已经登录了 GitHub，不用再填密钥。";
   if (auth.source === "saved") return "已使用你保存在这台电脑上的密钥。";
   if (auth.source === "env") return "已使用这台电脑环境里的 GitHub 登录信息。";
   return "";
@@ -52,6 +53,10 @@ export function Settings({
   pet: number;
   choose: (p: number) => void;
 }) {
+  const [page, setPage] = useState<number | null>(null);
+  useEffect(() => {
+    if (!visible) setPage(null);
+  }, [visible]);
   const [version, setVersion] = useState("");
   const [start, setStart] = useState(false);
   const [startError, setStartError] = useState("");
@@ -80,7 +85,9 @@ export function Settings({
       .catch(() => setStartError("没有读取到开机启动状态"));
     Promise.all([
       invoke<GithubSettings>("settings"),
-      invoke<{ repos: GithubRepo[]; error?: string; auth?: GithubAuth }>("github_repos"),
+      invoke<{ repos: GithubRepo[]; error?: string; auth?: GithubAuth }>(
+        "github_repos",
+      ),
     ])
       .then(([current, listed]) => {
         setGithubOn(!!current.github?.enabled);
@@ -90,7 +97,9 @@ export function Settings({
         setGithubStatus(
           listed.error ||
             current.published?.result ||
-            (current.github?.enabled ? "已开启，等待下次同步" : "默认关闭，不会上传本机统计"),
+            (current.github?.enabled
+              ? "已开启，等待下次同步"
+              : "默认关闭，不会上传本机统计"),
         );
       })
       .catch(() => setGithubStatus("没有读取到 GitHub 同步设置"));
@@ -169,9 +178,11 @@ export function Settings({
           ? `已连接：${saved.auth.login}`
           : "已断开保存的连接。请重新连接 GitHub。",
       );
-      const listed = await invoke<{ repos: GithubRepo[]; error?: string; auth?: GithubAuth }>(
-        "github_repos",
-      );
+      const listed = await invoke<{
+        repos: GithubRepo[];
+        error?: string;
+        auth?: GithubAuth;
+      }>("github_repos");
       setRepos(listed.repos || []);
       if (listed.auth) setAuth(listed.auth);
       if (listed.error) setGithubStatus(listed.error);
@@ -186,7 +197,9 @@ export function Settings({
     try {
       await invoke("open_github");
     } catch {
-      setGithubStatus("没能打开浏览器。请自己打开 github.com/settings/tokens 创建密钥。");
+      setGithubStatus(
+        "没能打开浏览器。请自己打开 github.com/settings/tokens 创建密钥。",
+      );
     }
   }
   async function fetchUpdate(u: Update) {
@@ -267,7 +280,44 @@ export function Settings({
           />
         </label>
         <div className="row sloganControls">
-          <span>标题栏文案</span>
+          <span>
+            标题栏文案　<button onClick={() => setPage(0)}>全部文案</button>
+          </span>
+          {visible && page !== null && (
+            <PhaseDialog
+              title="蹬糕的段子库"
+              close={() => setPage(null)}
+              className="phrase-book"
+            >
+              <h2>蹬糕的段子库</h2>
+              <div className="seg">
+                {book.map((tab, i) => (
+                  <button
+                    key={tab.name}
+                    aria-pressed={page === i}
+                    onClick={() => setPage(i)}
+                  >
+                    {tab.name}
+                  </button>
+                ))}
+              </div>
+              <small>
+                {page === 2
+                  ? "花括号中的内容会换成实际的时间或工具名称。"
+                  : "按实际触发条件分组。"}
+              </small>
+              <div className="phrase-scroll" key={page}>
+                {book[page].groups.map((g) => (
+                  <div key={g.title}>
+                    <h3>{g.title}</h3>
+                    {g.lines.map((line) => (
+                      <div key={line}>{line}</div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </PhaseDialog>
+          )}
           <div className="seg">
             {(["dynamic", "fixed", "off"] as const).map((mode, i) => (
               <button
@@ -304,7 +354,8 @@ export function Settings({
       <h2>GitHub 同步</h2>
       <div className="panel">
         <p className="githubLead">
-          把每天的用量数字和图表，保存到你自己的 GitHub 仓库。默认关闭，不会上传聊天内容。
+          把每天的用量数字和图表，保存到你自己的 GitHub
+          仓库。默认关闭，不会上传聊天内容。
         </p>
         <div className="githubStep">
           <div className="stepHead">
@@ -464,11 +515,7 @@ export function Settings({
             </small>
           )}
         </div>
-        <div
-          className={
-            "githubStep" + (auth?.connected && repo ? "" : " dim")
-          }
-        >
+        <div className={"githubStep" + (auth?.connected && repo ? "" : " dim")}>
           <div className="stepHead">
             <span className="stepNo">3</span>
             <b className="stepTitle">打开同步</b>

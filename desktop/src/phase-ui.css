@@ -316,8 +316,8 @@ header .header-slogan:hover {
 }
 .phase-meter > i {
   position: absolute;
-  top: -3px;
-  bottom: -3px;
+  top: -4px;
+  height: 7px;
   width: 3px;
   background: #7f9e28;
   border-radius: 2px;
@@ -389,7 +389,7 @@ header .header-slogan:hover {
   margin-left: auto;
   padding: 3px 0 3px 8px;
 }
-.daily dialog.phase-dialog {
+dialog.phase-dialog {
   padding: 0;
   width: min(448px, 94vw);
   max-width: 448px;
@@ -510,7 +510,7 @@ header .header-slogan:hover {
   .phase-record b {
     color: #ffdf91;
   }
-  .daily dialog.phase-dialog {
+  dialog.phase-dialog {
     border-color: #655479;
   }
 }
@@ -726,4 +726,79 @@ header .header-slogan:hover {
   .phase-paper {
     padding-inline: 20px;
   }
+}
+.phase-guide {
+  display: flex;
+  flex-direction: column;
+  max-height: min(654px, 90vh - 2px);
+}
+.phase-guide .guide-scroll {
+  overflow-y: auto;
+  min-height: 0;
+}
+.phase-guide .phase-pair {
+  font-size: 14px;
+  padding: 9px 0;
+}
+.phase-guide .phase-pair[aria-current="true"] b,
+.phase-actions .direct-replay {
+  color: #87500b;
+}
+.phase-guide .phase-primary {
+  flex-shrink: 0;
+  font-size: 16px;
+}
+@media (prefers-color-scheme: dark) {
+  .phase-guide .phase-pair[aria-current="true"] b,
+  .phase-actions .direct-replay {
+    color: #ffda78;
+  }
+  .phase-guide .phase-pair {
+    border-color: #41485f;
+    color: #c3cdeb;
+  }
+  .daily .phase-guide p {
+    color: #c3cdeb;
+  }
+}
+@media (max-height: 710px) {
+  .daily .phase-guide {
+    padding: 18px 25px 15px;
+  }
+  .daily .phase-guide p {
+    margin: 8px 0;
+    line-height: 1.45;
+  }
+  .phase-guide .phase-pair {
+    padding: 6px 0;
+    font-size: 13px;
+  }
+}
+
+.settings dialog.phrase-book {
+  width: min(530px, 94vw);
+  max-width: 530px;
+  white-space: normal;
+}
+.phrase-book .phase-sheet {
+  padding: 22px;
+  display: grid;
+  gap: 12px;
+}
+.phrase-book .phrase-scroll {
+  height: min(335px, 55vh);
+  overflow: auto;
+  user-select: text;
+}
+.phrase-book h3 {
+  color: var(--accent);
+  font-size: 14px;
+}
+.phrase-scroll > div > div {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.phase-city .phase-avatar .phase-crown.alternate-pet {
+  top: -17%;
+  height: 24%;
 }
